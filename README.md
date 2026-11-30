@@ -54,3 +54,12 @@ Dupont connectors are so ubiquitous, it makes sense to use them and just make 3D
 
 I've gone ahead and laid out the boards in a practical arrangement to fit onto the body of the guitar. I'm hoping this graphic will be suitable for the team to start working on laying out where everything goes, and how everything will be wired up. I wish I could find a way to better render these boards individually into step files, but laying them out in KiCAD is suitable for now. 
 ![alt text](image-8.png)
+
+
+### 11-29-26
+
+-Bob: We were told to put the electronics implementation on the back burner, so now I'm gonna do a big revision of everything!
+
+![alt text](image-10.png)
+
+![alt text](image-11.png)
