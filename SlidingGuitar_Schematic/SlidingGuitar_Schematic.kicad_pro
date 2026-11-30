@@ -706,7 +706,7 @@
         "uuid": "3e9c7bbd-79cd-4d3a-94ce-8ade3713f948"
       }
     ],
-    "used_designators": "A1,M1,U1-19,J1-40,L1,D1-13,#PWR1-78,C1-33,R1-51,SW1,V1-2,RV1-2,F1",
+    "used_designators": "A1,M1,U1-24,J1-40,L1,D1-17,#PWR1-109,C1-43,R1-68,SW1,V1-2,RV1-2,F1",
     "variants": []
   },
   "sheets": [
@@ -715,28 +715,32 @@
       "Root"
     ],
     [
-      "8c98d9a1-51bb-4b79-bdaf-5b8404d0fb5f",
-      "E-Bow Circuit"
+      "7c2a57d6-574b-4778-bb74-c1aeab894119",
+      "Daisy"
     ],
     [
-      "618d39cf-e893-4e2e-94a4-39c87435d0ad",
+      "9c5c16c9-6070-4af6-be52-eb8e08832606",
       "E-Bow Circuit1"
     ],
     [
-      "a78a8ef1-122d-4732-9474-98bad29f4c5f",
+      "2be5a159-7ca5-464e-8a34-99cec32608a0",
       "E-Bow Circuit2"
     ],
     [
-      "a7f06734-c58d-43e8-abd5-bd3cdac62292",
+      "9067fc2a-8f19-498e-a75f-8cca9cd1446e",
       "E-Bow Circuit3"
     ],
     [
-      "8461073b-1272-4a4c-a71c-957b30b404e8",
+      "c2bec827-9086-462e-9aa2-20cf4e06fdf8",
       "E-Bow Circuit4"
     ],
     [
-      "59b04ea1-e4a0-4c45-b65d-be400e9f8b69",
+      "8c4cbb17-2216-4fd9-b815-32450d2b1da8",
       "E-Bow Circuit5"
+    ],
+    [
+      "a6b9445e-dcbd-4bf2-ae8c-5074fe9ecfc3",
+      "E-Bow Circuit6"
     ]
   ],
   "text_variables": {},
