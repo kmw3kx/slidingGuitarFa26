@@ -1,6 +1,12 @@
 # slidingGuitarFa26
 Repo for all of the electronics &amp; code for my Fa26 capstone group 
 
+## ESP32 communication and Wi-Fi update checkpoint (December 3, 2026)
+
+The ESP32 has been tested with USB PING/PONG communication and an HTTPS firmware update to version 1.0.1 over UVA's wahoo network. A phone setup page changes the firmware download address. Motor and Daisy integration remain separate work.
+
+Start with the [ESP32 OTA project and setup guide](firmware/esp32_ota/README.md), the [teammate laptop handoff](firmware/esp32_ota/TEAM_HANDOFF.md), and the [verified checkpoint and remaining work](firmware/esp32_ota/CHECKPOINT.md). The earlier [USB PING/PONG baseline](firmware/esp32_usb_ping/README.md) is also preserved. Private setup credentials, server keys, and generated binaries are excluded.
+
 ## Daisy Pins
 ![daisyPins](image-2.png)
 

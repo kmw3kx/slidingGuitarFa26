@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instrument setup</title>
+<style>
+body {
+  font: 18px sans-serif;
+  max-width: 600px;
+  margin: 32px auto;
+  padding: 16px;
+}
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  font: inherit;
+}
+</style>
+</head>
+<body>
+<h1>Instrument setup</h1>
+<form id="settings">
+  <label for="address">Firmware update address</label>
+  <input id="address" type="url" maxlength="255" required
+         autocomplete="off" autocapitalize="off" spellcheck="false"
+         placeholder="https://server:8443/esp32_ota.bin">
+  <button id="save" type="submit">Save and restart</button>
+</form>
+<p id="message" role="status">Loading saved address...</p>
+
+<script>
+const address = document.getElementById('address');
+const message = document.getElementById('message');
+const save = document.getElementById('save');
+
+fetch('/url', {cache: 'no-store'})
+  .then(async response => {
+    if (!response.ok) throw new Error('Could not read saved settings.');
+    address.value = await response.text();
+    message.textContent = 'Enter the full HTTPS address of your firmware file.';
+  })
+  .catch(error => { message.textContent = error.message; });
+
+document.getElementById('settings').onsubmit = async event => {
+  event.preventDefault();
+  save.disabled = true;
+  message.textContent = 'Saving...';
+
+  try {
+    const response = await fetch('/url', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Setup-Request': '1'
+      },
+      body: address.value.trim()
+    });
+
+    message.textContent = await response.text();
+    if (!response.ok) save.disabled = false;
+  } catch (error) {
+    message.textContent =
+      'Connection lost. Reconnect to setup Wi-Fi and try again.';
+    save.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

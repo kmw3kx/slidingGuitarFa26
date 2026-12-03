@@ -1,0 +1,9 @@
+/build/
+/sdkconfig
+/sdkconfig.old
+/.vscode/
+/.clangd
+*.bin
+*.elf
+*.map
+desktop.ini
