@@ -4913,6 +4913,16 @@
 		)
 		(uuid "6770a131-9e3a-4e52-958b-2a3b28ce6859")
 	)
+	(text "polarized"
+		(exclude_from_sim no)
+		(at 86.36 152.654 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "68be2bee-834d-4fa5-a43b-af7f5f08f9ef")
+	)
 	(text "Audio in is a placeholder for the time being; \nit is possible there will be multiplexing going on \n"
 		(exclude_from_sim no)
 		(at 170.942 50.038 0)
