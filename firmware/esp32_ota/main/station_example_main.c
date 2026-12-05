@@ -639,7 +639,7 @@ static bool request_saved_slot(httpd_req_t *req, unsigned *slot)
 {
     char text[2];
     if (httpd_req_get_hdr_value_str(req, "X-Note-Slot", text, sizeof(text)) != ESP_OK ||
-        (strcmp(text, "1") != 0 && strcmp(text, "2") != 0)) return false;
+        (strcmp(text, "1") != 0 && strcmp(text, "2") != 0 && strcmp(text, "3") != 0)) return false;
     *slot = (unsigned)(text[0] - '1');
     return true;
 }
@@ -647,7 +647,7 @@ static esp_err_t saved_position_save_post(httpd_req_t *req)
 {
     if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
     unsigned slot;
-    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose Note 1 or Note 2.");
+    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose chord I, IV or V.");
     int32_t position;
     esp_err_t err = motor_control_capture_position(&position);
     if (err != ESP_OK) {
@@ -667,7 +667,7 @@ static esp_err_t saved_position_move_post(httpd_req_t *req)
 {
     if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
     unsigned slot; uint32_t ticket;
-    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose Note 1 or Note 2.");
+    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose chord I, IV or V.");
     if (!request_ticket(req, &ticket) || !motor_control_ticket_valid(ticket)) return motor_reply(req, ESP_ERR_INVALID_STATE);
     int32_t position = saved_position_get(slot);
     motor_state_t state = motor_control_state();
@@ -678,21 +678,54 @@ static esp_err_t saved_position_move_post(httpd_req_t *req)
     return motor_reply(req, motor_control_move(ticket, position));
 }
 
+static esp_err_t motor_recover_post(httpd_req_t *req)
+{
+    if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
+    return motor_reply(req, motor_control_recover());
+}
+static esp_err_t blues_start_post(httpd_req_t *req)
+{
+    if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
+    uint32_t ticket; char text[4];
+    if (!request_ticket(req, &ticket)) return motor_reply(req, ESP_ERR_INVALID_STATE);
+    if (httpd_req_get_hdr_value_str(req, "X-Blues-BPM", text, sizeof(text)) != ESP_OK || !text[0])
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose a tempo from 40 to 120 BPM.");
+    unsigned bpm = 0;
+    for (unsigned i = 0; text[i]; ++i) {
+        if (text[i] < '0' || text[i] > '9') return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Use whole-number BPM.");
+        bpm = bpm * 10 + (unsigned)(text[i] - '0');
+    }
+    if (bpm < 40 || bpm > 120) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose a tempo from 40 to 120 BPM.");
+    int32_t positions[3] = {saved_position_get(0), saved_position_get(1), saved_position_get(2)};
+    return motor_reply(req, motor_control_blues_start(ticket, bpm, positions));
+}
+static esp_err_t blues_keepalive_post(httpd_req_t *req)
+{
+    if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
+    uint32_t ticket;
+    if (!request_ticket(req, &ticket)) return motor_reply(req, ESP_ERR_INVALID_STATE);
+    return motor_reply(req, motor_control_blues_keepalive(ticket));
+}
+
 static esp_err_t motor_state_get(httpd_req_t *req)
 {
     motor_state_t state = motor_control_state();
-    char body[768];
-    snprintf(body, sizeof(body),
+    char body[1536];
+    int length = snprintf(body, sizeof(body),
         "{\"running\":%s,\"faulted\":%s,\"busy\":%s,\"direction\":%d,\"cooldown_ms\":%u,"
         "\"encoder_ok\":%s,\"position_counts\":%lld,\"encoder_a\":%d,\"encoder_b\":%d,"
         "\"calibrated\":%s,\"max_counts\":%ld,\"target\":%ld,\"mode\":\"%s\",\"error\":\"%s\","
-        "\"auto_calibration\":%s,\"boot_calibration_ms\":%u,\"centering\":%s,\"notes\":[%ld,%ld]}",
+        "\"auto_calibration\":%s,\"boot_calibration_ms\":%u,\"centering\":%s,\"notes\":[%ld,%ld,%ld],\"recoverable\":%s,\"blues_active\":%s,\"blues_bar\":%u,\"blues_bpm\":%u,\"blues_message\":\"%s\",\"fault_mode\":\"%s\",\"fault_position_valid\":%s,\"fault_position\":%lld}",
         state.running ? "true" : "false", state.faulted ? "true" : "false", state.busy ? "true" : "false",
         state.direction, state.cooldown_ms, state.encoder_ok ? "true" : "false", (long long)state.position_counts,
         state.encoder_a, state.encoder_b, state.calibrated ? "true" : "false", (long)state.max_counts,
         (long)state.target, axis_mode_name(state.mode), axis_fault_name(state.axis_fault),
         atomic_load(&auto_calibration) ? "true" : "false", state.boot_calibration_ms,
-        state.centering ? "true" : "false", (long)saved_position_get(0), (long)saved_position_get(1));
+        state.centering ? "true" : "false", (long)saved_position_get(0), (long)saved_position_get(1), (long)saved_position_get(2),
+        state.recoverable ? "true" : "false", state.blues_active ? "true" : "false", state.blues_bar, state.blues_bpm, state.blues_message,
+        axis_mode_name(state.fault_mode), state.fault_position_valid ? "true" : "false", (long long)state.fault_position);
+    if (length < 0 || (size_t)length >= sizeof(body))
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Motor status could not be formatted.");
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, body);
@@ -713,7 +746,7 @@ static void start_setup_webpage(void)
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 
     config.stack_size = 6144;
-    config.max_uri_handlers = 14;
+    config.max_uri_handlers = 18;
     config.max_req_hdr_len = 2048;
     config.max_open_sockets = 4;
     config.lru_purge_enable = true;
@@ -755,6 +788,9 @@ static void start_setup_webpage(void)
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &save_url));
 
     const httpd_uri_t motor_routes[] = {
+        {.uri = "/motor/recover", .method = HTTP_POST, .handler = motor_recover_post},
+        {.uri = "/blues/start", .method = HTTP_POST, .handler = blues_start_post},
+        {.uri = "/blues/keepalive", .method = HTTP_POST, .handler = blues_keepalive_post},
         {.uri = "/motor/arm", .method = HTTP_POST, .handler = motor_arm_post},
         {.uri = "/motor/hold", .method = HTTP_POST, .handler = motor_hold_post},
         {.uri = "/motor/stop", .method = HTTP_POST, .handler = motor_stop_post},

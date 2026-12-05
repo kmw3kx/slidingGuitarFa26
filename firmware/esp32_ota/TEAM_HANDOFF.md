@@ -1,15 +1,42 @@
 # Continue on another laptop or phone
 
-This branch now builds **1.0.8**, adding a smoother position approach to the two
-saved notes and midpoint return introduced in 1.0.7. See CHANGELOG.md for its validation status. The physical
-checkpoint below describes the previously tested 1.0.6 board.
+**Working checkpoint: 1.0.14; team confirms the blues loops.**
+BOOT-assisted USB upload passed all four image hash checks. Startup confirmed
+1.0.14, encoder and SlideGuitar-Setup; motor power stayed off. USB is closed and
+the charger port was released. The team reports the previous
+1.0.13 works and the blues reaches V at the end. They requested repeating playback.
+1.0.14 wraps V back to I on the same bar clock until Stop, retaining 1.0.13 movement
+tuning and ±30-count tolerance. Software tests cover three complete choruses,
+turnaround cancellation, contact loss and the phone display. The team subsequently
+confirmed physical looping, but reports perceived uneven chord durations. Some
+chords span two bars; travel begins on each change boundary and uses part of the
+new bar. Physical arrival timing and pitch still need measurement.
 
-The board now starts **1.0.8**, installed and startup-verified over USB on
-December 5, 2026 with motor power off. The team previously confirmed the 1.0.7
-midpoint return and two saved notes, and subsequently reported that the 1.0.8
-smooth approach works. Measured stopping-error/pitch checks, a separate Stop test
-and saved-note power-cycle persistence checks remain unreported.
-Startup calibration remains enabled: power-on causes a full-travel calibration.
+**Previous installation: 1.0.11.** USB installation and startup were verified
+on December 5, 2026 with motor power off. The serial port has been released;
+physical calibration and chord tests are pending.
+
+The user confirmed calibration travels toward the motor, then away from the motor.
+The far limit is the intended I-chord end. 1.0.11 stops there after measuring the
+range, without returning to the middle. The phone now has I / IV / V immediately
+above motor control, a persistent Stop button, collapsible tuning/settings and
+explicit recovery instructions. Saved chord counts are preserved.
+
+1.0.10 was installed and startup-verified on December 5 with motor power off.
+The team subsequently reported a no-progress fault just after reaching what looks
+like the midpoint. Clear fault works but invalidates calibration; chord buttons
+then require successful recalibration. The exact failed position has not been
+measured. 1.0.11 adds fault snapshots without changing drive tuning or thresholds.
+
+Next: with travel clear and motor power restored, refresh the page, calibrate,
+verify it stays at the far limit, then test the three saved chords individually.
+If startup calibration faulted while motor power was off, clear the fault,
+enable controls and recalibrate. Saved chords are retained.
+
+The tested 1.0.8 checkpoint is pushed as commit 3f1ec31 on
+codex/esp32-smooth-control-1.0.8. Later work is on codex/esp32-three-chord-blues-1.0.9.
+Startup calibration is enabled, including after an update; do not reset/upload
+while teammates are working on the mechanism.
 
 ## Use the existing board without building
 

@@ -17,6 +17,10 @@ typedef enum {
 typedef struct {
     axis_mode_t mode;
     axis_fault_t fault;
+    axis_mode_t fault_mode;
+    bool fault_position_valid;
+    int32_t observed_raw;
+    int64_t fault_position;
     bool calibrated, retry_zero, centering;
     int sign, drive;
     unsigned duty;
@@ -26,6 +30,7 @@ typedef struct {
 void axis_init(axis_t *a);
 void axis_calibrate(axis_t *a, int32_t raw, int64_t now_ms);
 void axis_stop(axis_t *a);
+bool axis_clear_fault(axis_t *a);
 void axis_trip(axis_t *a, axis_fault_t fault);
 bool axis_busy(const axis_t *a);
 bool axis_move(axis_t *a, int32_t target, int32_t raw, int64_t now_ms);

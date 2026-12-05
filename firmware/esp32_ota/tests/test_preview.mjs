@@ -23,7 +23,7 @@ function demo() {
     setPointerCapture(){},hasPointerCapture(){return false;},releasePointerCapture(){},closest(){return details;}
   }]));
   const document = {hidden:false,getElementById(id){assert.ok(elements[id],id);return elements[id];},
-    querySelector(){return {textContent:''};},addEventListener(){}};
+    querySelector(){return {firstChild:{textContent:''}};},addEventListener(){}};
   const context = vm.createContext({document,Response,Headers,DOMException,AbortController,
     performance:{now:()=>now},setTimeout:()=>1,clearTimeout(){},
     setInterval(fn,ms){intervals.push({fn,ms});},addEventListener(type,fn){hooks[type]=fn;},
@@ -47,20 +47,46 @@ e['enable-motor'].checked=true;e['enable-motor'].onchange();
 async function moveTo(n){e['target-position'].value=String(n);await e['position-form'].onsubmit({preventDefault(){}});await ui.advance(3000);}
 await moveTo(580);await e['note-1-save'].onclick();
 await moveTo(1740);await e['note-2-save'].onclick();
-assert.deepEqual((await ui.state()).notes,[580,1740]);
+assert.deepEqual((await ui.state()).notes,[580,1740,-1]);
 await e['note-1-go'].onclick();await ui.advance(3000);assert.equal((await ui.state()).position_counts,580);
-await e['note-2-go'].onclick();await ui.advance(100);await e['stop-notes'].onclick();
+await e['note-2-go'].onclick();await ui.advance(100);await e['stop'].onclick();
 const stopped=(await ui.state()).position_counts;await ui.advance(2000);
 assert.equal((await ui.state()).position_counts,stopped,'Stop cancels simulated motion');
 assert.equal(e['enable-motor'].checked,false);
 e['enable-motor'].checked=true;e['enable-motor'].onchange();
 await e['calibrate'].onclick();await ui.advance(6000);
-assert.equal((await ui.state()).position_counts,1163,'calibration returns to center');
+assert.equal((await ui.state()).position_counts,2327,'calibration finishes at the far endpoint');
 assert.equal((await ui.state()).centering,false);
-assert.deepEqual((await ui.state()).notes,[580,1740],'calibration preserves notes');
-const reloaded=demo();await flush();assert.deepEqual((await reloaded.state()).notes,[580,1740]);
+assert.deepEqual((await ui.state()).notes,[580,1740,-1],'calibration preserves notes');
+const reloaded=demo();await flush();assert.deepEqual((await reloaded.state()).notes,[580,1740,-1]);
 assert.ok(reloaded.e['note-1-go'].disabled,'reload leaves motion disabled');
 const blocked=await ui.context.fetch('https://example.com/unexpected');assert.equal(blocked.status,404);
 await e['ping'].onclick();assert.match(e['ping-result'].textContent,/PONG/);
-e['demo-reset'].onclick();await flush();assert.deepEqual((await ui.state()).notes,[-1,-1]);
-console.log('Offline preview passed: actual page preserved; two-note workflow; Stop; centering; persistence; reset; no network fallback.');
+e['demo-reset'].onclick();await flush();assert.deepEqual((await ui.state()).notes,[-1,-1,-1]);
+e['enable-motor'].checked=true;e['enable-motor'].onchange();
+await moveTo(580);await e['note-1-save'].onclick();
+await moveTo(1740);await e['note-2-save'].onclick();
+await moveTo(2000);await e['note-3-save'].onclick();
+assert.deepEqual((await ui.state()).notes,[580,1740,2000]);
+e['blues-bpm'].value='60';await e['play-blues'].onclick();
+assert.ok((await ui.state()).blues_active);
+// Keep the simulated phone present through more than two complete choruses.
+let entered=0,lastBar=0;
+for(let elapsed=0;elapsed<105000 && entered<25;elapsed+=100) {
+  await vm.runInContext('renewBlues(playback)',ui.context);
+  await ui.advance(100);
+  const looping=await ui.state();assert.ok(looping.blues_active);
+  if(looping.blues_bar!==lastBar) {
+    lastBar=looping.blues_bar;++entered;
+    assert.equal(lastBar,(entered-1)%12+1);
+    assert.equal(looping.target,looping.notes[[0,1,0,0,1,1,0,0,2,1,0,2][lastBar-1]]);
+  }
+}
+assert.equal(entered,25);assert.equal((await ui.state()).blues_bar,1);
+await ui.refresh();assert.match(e['blues-message'].textContent,/Looping.*Bar 1 of 12.*I$/);
+await e['stop'].onclick();assert.equal((await ui.state()).blues_active,false,'Stop cancels a repeated chorus');
+await ui.advance(3000);assert.equal((await ui.state()).blues_active,false,'stopped loop stays stopped');
+e['enable-motor'].checked=true;e['enable-motor'].onchange();await ui.refresh();
+await e['play-blues'].onclick();assert.ok((await ui.state()).blues_active);
+await ui.advance(1600);assert.equal((await ui.state()).blues_active,false,'demo also expires without contact renewals');
+console.log('Offline preview passed: actual page preserved; three-chord storage; Stop; far-end calibration; persistence; reset; no network fallback.');

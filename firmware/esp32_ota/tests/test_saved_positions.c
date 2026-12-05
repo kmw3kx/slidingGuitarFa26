@@ -4,9 +4,9 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
-static int32_t disk[2] = {-1, -1}, pending[2];
+static int32_t disk[3] = {-1, -1, -1}, pending[3];
 static int fail_open, fail_set, fail_commit, writes;
-static int slot(const char *key) { assert(!strcmp(key,"note_1") || !strcmp(key,"note_2")); return key[5]-'1'; }
+static int slot(const char *key) { assert(!strcmp(key,"note_1") || !strcmp(key,"note_2") || !strcmp(key,"note_3")); return key[5]-'1'; }
 esp_err_t nvs_open(const char *ns, int mode, nvs_handle_t *h) {
     (void)mode; assert(!strcmp(ns,"note_presets")); if(fail_open)return fail_open;
     memcpy(pending,disk,sizeof disk); *h=1; return ESP_OK;
@@ -24,10 +24,13 @@ void nvs_close(nvs_handle_t h) { assert(h==1); }
 int main(void) {
     fail_open=ESP_ERR_NVS_NOT_FOUND; assert(saved_positions_load()==ESP_OK); fail_open=0;
     assert(saved_position_get(0)==-1 && saved_position_get(1)==-1);
-    assert(saved_position_set(2,500)==ESP_ERR_INVALID_ARG);
+    assert(saved_position_set(3,500)==ESP_ERR_INVALID_ARG);
     assert(saved_position_set(0,-1)==ESP_ERR_INVALID_ARG && writes==0);
     assert(saved_position_set(0,580)==ESP_OK && saved_position_set(1,1740)==ESP_OK);
     assert(saved_positions_load()==ESP_OK && saved_position_get(0)==580 && saved_position_get(1)==1740);
+    assert(saved_position_get(2)==-1); // Existing two-slot NVS migrates without changing I/IV.
+    assert(saved_position_set(2,2000)==ESP_OK && saved_positions_load()==ESP_OK);
+    assert(saved_position_get(0)==580 && saved_position_get(1)==1740 && saved_position_get(2)==2000);
     int before=writes; assert(saved_position_set(0,580)==ESP_OK && writes==before);
     fail_commit=99; assert(saved_position_set(0,600)==99 && saved_position_get(0)==580); fail_commit=0;
     assert(saved_positions_load()==ESP_OK && saved_position_get(0)==580);
@@ -38,5 +41,5 @@ int main(void) {
     disk[0]=-12; assert(saved_positions_load()==ESP_ERR_INVALID_STATE && saved_position_get(0)==-1 && saved_position_get(1)==1740);
     assert(saved_position_set(0,0)==ESP_OK && saved_position_set(1,INT32_MAX)==ESP_OK);
     assert(saved_positions_load()==ESP_OK && saved_position_get(0)==0 && saved_position_get(1)==INT32_MAX);
-    puts("Saved positions: two slots, replacement, restart, invalid input and failed-write checks passed.");
+    puts("Saved positions: three slots, migration, replacement, restart, invalid input and failed-write checks passed.");
 }

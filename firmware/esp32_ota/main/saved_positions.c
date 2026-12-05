@@ -2,8 +2,8 @@
 #include <stdatomic.h>
 #include "nvs.h"
 
-static const char *const keys[SAVED_POSITION_COUNT] = {"note_1", "note_2"};
-static _Atomic int32_t positions[SAVED_POSITION_COUNT] = {-1, -1};
+static const char *const keys[SAVED_POSITION_COUNT] = {"note_1", "note_2", "note_3"};
+static _Atomic int32_t positions[SAVED_POSITION_COUNT] = {-1, -1, -1};
 
 esp_err_t saved_positions_load(void)
 {

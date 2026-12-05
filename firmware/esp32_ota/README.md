@@ -1,4 +1,4 @@
-# ESP32 phone control and smooth positioning — 1.0.8
+# ESP32 phone control, three chords and blues test — 1.0.14
 
 This extends the ESP-IDF 1.0.6 carriage checkpoint tested on December 4, 2026.
 Version 1.0.7 added two saved positions and a midpoint return after calibration.
@@ -10,11 +10,28 @@ Start with [WIRING.md](WIRING.md) and the phone procedure below. See
 for another laptop. The earlier sketches elsewhere in the repository are separate
 applications; their pin assumptions and startup behavior may differ.
 
-**Current validation:** the team confirmed 1.0.7 midpoint return and both saved
-notes on the instrument. Version 1.0.8 was installed over USB and startup-verified
-on December 5, 2026 with motor power off. The team then reported that the smoother
-approach works. Measured stopping error, pitch repeatability and saved-note
-power-cycle results remain unrecorded. See CHANGELOG.md for test details.
+**Working checkpoint: 1.0.14; installed, startup verified, and looping confirmed by the team.**
+USB upload passed verification, and startup confirms the version, encoder and
+phone Wi-Fi. The serial port is closed. Play blues loop repeats the
+12 bars until stopped, with V leading back to I without an extra pause.
+The team reports the installed 1.0.13 works and reaches the final V. This update
+keeps its 80%-to-70% drive taper, ±30-count demo tolerance and fault recovery.
+
+Version 1.0.11: Calibration now ends at the far limit
+(away from the motor, the intended I-chord end). It measures both ends and keeps
+the travel range but makes no return-to-middle move. Three compact I / IV / V
+buttons appear directly above motor controls. Stop remains visible while scrolling;
+tuning, diagnostics and update settings are collapsed.
+
+**Before this update, on 1.0.10:** The team reported a no-encoder-progress
+fault just after the carriage appears to return to the middle. Clear fault works
+but discards calibration, leaving chord moves unavailable until recalibration.
+The exact stopping error has not been measured; do not claim a proven motor or
+encoder failure. Version 1.0.11 removes the now-unwanted return move and records
+failed target-move coordinates for diagnosis. Drive taper and timeouts are unchanged.
+
+The pushed, physically accepted 1.0.8 checkpoint is commit 3f1ec31 on
+codex/esp32-smooth-control-1.0.8. Do not upload/reset while teammates work on the mechanism.
 
 ## Run the existing board from a phone
 
@@ -23,15 +40,15 @@ power-cycle results remain unrecorded. See CHANGELOG.md for test details.
    required for phone control.
 2. Join **SlideGuitar-Setup** with the privately shared password. A no-internet
    warning is expected. Only one phone/client can join at a time.
-3. Open **http://192.168.4.1/** and confirm firmware **1.0.8** after installing this build. Reload the page after
+3. Open **http://192.168.4.1/** and confirm firmware **1.0.14** after installing this build. Reload the page after
    an update. Use **Send PING** for a connection check.
-4. Check **Mechanism is clear to move — enable controls**. Hold a direction button
+4. Check **Mechanism is clear — enable controls**. Hold a direction button
    to move; release to stop. Confirm encoder counts change with carriage motion.
-5. Select **Calibrate travel + enable at startup**. It finds the zero end and then
-   the maximum end using encoder motion stopping. It then returns to the middle of the newly measured range.
-6. Enter a whole-number position between zero and the displayed maximum and select
+5. Select **Calibrate travel**. It finds the zero end and then
+   the maximum end using encoder motion stopping. It then stays at that far limit with drive off and the measured range retained.
+6. Expand **Tune and save chord positions**. Enter a whole-number position between zero and the displayed maximum and select
    **Move to position**. Position units are quadrature encoder counts, not mm or
-   musical notes. The current stopping tolerance is ±10 counts.
+   musical notes. The demo stopping tolerance is ±30 counts.
 
 **Startup motion:** a fresh board does not calibrate automatically until the
 calibration button is used. That button also saves the startup-calibration setting.
@@ -53,35 +70,65 @@ Read the status on the page before trying again.
 
 ## Smooth target approach
 
-Position moves run at up to 80% PWM, reducing duty toward 45% over the final fifth
+Position moves run at up to 80% PWM, reducing duty toward 70% over the final fifth
 of calibrated travel. The floor retains torque against friction; it is initial
 tuning, not a measured minimum. Manual holds and endpoint calibration remain
 at 80%. After entering ±10 counts, drive turns off and position is checked after
-coasting. No correction-pulse train is issued. If coast leaves the target band,
-a visible fault requires recalibration and review of approach tuning.
+coasting. Settled positions within ±30 counts count as complete, so playback continues.
+No correction-pulse train is issued. A larger measured miss stops the move, but
+Clear positioning error retains calibration and saved chords. Re-enable controls
+and explicitly retry the chord or restart playback; no recalibration is required.
 
 `APPROACH_MIN_DUTY` and the bounded approach zone in `main/axis_control.c` are
 the initial tuning controls. These simulations do not establish physical stopping
 accuracy or pitch accuracy. Test short and long moves in both directions before
-using the two positions in a musical pattern.
+using the three chords in a musical pattern.
 
-## Two saved notes
+Version 1.0.10 removes the 1.0.9 stall-triggered boost after the user reported
+hesitation then a forward surge. Duty now only tapers downward during each move,
+using the 1.0.8 curve at that version. Version 1.0.12 raises the floor to 70%.
+A genuine stall still stops after 600 ms without progress;
+unless the stationary position is already within ±30 counts, in which case drive
+turns off and the move settles as an arrival.
 
-After calibration, use a held move or enter a position to place the carriage.
-When it has stopped, select **Save current as Note 1** or **Save current as Note 2**.
-Then enable controls and select **Go to Note 1/2** to return there. The Stop button
-beside the notes cancels movement. **Replace Note 1/2 with current** overwrites
-only that note, without moving the carriage.
+## Three saved chords and recovery
 
-Positions are stored on the ESP32 in NVS, not just in the phone browser. Power-off,
-page reload and normal firmware updates preserve them. Calibration does not
-change the saved counts. The next boot must complete calibration before a note
-can move. A saved position beyond a newly measured maximum is shown as out of
-range and cannot move until replaced. Erasing NVS/flash clears the notes.
+Save current as I, IV or V after tuning each stopped position. The previous two
+notes are kept as I and IV; V starts empty. Go recalls the corresponding count.
+Saved values persist across ordinary firmware updates and power-off; calibration
+does not rescale them. Saved targets must fit the current calibrated range.
 
-The labels are Note 1 and Note 2; no pitch detection or automatic string tuning
-is implemented. Use a tuner when choosing musical positions. Calibration always
-returns to the midpoint independently of these notes.
+Measured position outside 0..maximum no longer locks motion. Manual holds rely on
+the independent directional limit switches and existing no-progress/lease timeouts.
+If stopped within 32 counts outside the range, the Save button explicitly offers
+the nearest endpoint (0 or maximum). Larger discrepancies require recalibration
+before saving; manual motion stays available. No pitch detection is implemented.
+
+**Clear fault — keep stopped** resets a software fault without energizing
+the motor. A measured settling miss retains calibration; enable controls and retry.
+A real stall, encoder fault or timeout still requires recalibration after its cause is resolved.
+Encoder-unavailable and driver-output faults still require their cause to be fixed.
+
+## Repeating 12-bar blues
+
+After all three chords work individually, enable controls and choose a tempo
+(40–120 BPM, default 60). Play moves to I first, then starts four beats per bar:
+I IV I I / IV IV I I / V IV I V. Bar 2 is IV and bar 12 is V. There are exactly
+twelve bars per chorus; the final V returns to I at the next bar and repeats
+until Stop. The initial preparation happens once, not between choruses.
+At 60 BPM each bar is four seconds, so consecutive I or IV bars create eight-second
+spans. Movement starts at the bar boundary; it is not timed to arrive on the beat.
+Different travel distances therefore leave different amounts of time at the final
+pitch. The phone polls status every 250 ms, so its label is not a precise clock.
+The team reports perceived uneven chord durations; physical timing has not yet
+been measured. Compare scheduled, move-start and arrival times before tuning timing.
+The ESP32 owns the timing; browser request delays do not queue chord changes.
+Travel occupies part of a bar, and this does not pluck/mute strings or compensate
+for travel time. An unfinished move at the next bar aborts with a slower-tempo message.
+
+Keep the phone page open and awake. Playback requires renewed contact within
+1.5 seconds. Stop, leaving the page, AP disconnect or a motion fault cancels it.
+A delayed renewal cannot restart a cancelled loop. A new explicit Play is required.
 
 ## Build on a laptop
 
@@ -115,8 +162,8 @@ The source is split into:
 - `station_example_main.c`: Wi-Fi modes, HTTP routes, saved settings and HTTPS OTA.
 - `motor_control.c`: PWM output, timed holds, command tickets and motor supervision.
 - `encoder.c`: hardware quadrature pulse counting on GPIO 32/33.
-- `axis_control.c`: calibration, midpoint return and position-move state machine.
-- `saved_positions.c`: two persistent NVS note positions.
+- `axis_control.c`: endpoint calibration and position-move state machine.
+- `saved_positions.c`: three persistent NVS chord positions.
 - `setup_page.html`: the phone interface embedded in the firmware.
 
 ## USB installation and recovery

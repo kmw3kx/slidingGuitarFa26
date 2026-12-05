@@ -10,15 +10,15 @@ INTRO = '''
   <p>This is the actual __DEMO_VERSION__ phone page with simulated replies and movement.
      It cannot contact or move your instrument. Motion timing and stopping
      accuracy here are illustrative, not predictions.</p>
-  <details><summary>Try the two-note workflow</summary>
+  <details><summary>Try the chord workflow</summary>
     <ol>
-      <li>Enable the controls under Motor control.</li>
-      <li>Under Choose a position, enter <b>580</b> and tap Move to position.</li>
-      <li>Wait for movement to finish, then save the current position as Note 1.</li>
-      <li>Move to <b>1740</b>, wait, and save the current position as Note 2.</li>
-      <li>Use Go to Note 1 and Go to Note 2. Stop cancels a move.</li>
-      <li>Try Calibrate travel: the demo finds both ends, then returns to 1163
-          (the middle of this example's 0–2327 range). Your saved notes remain.</li>
+      <li>Enable the controls at the top of the page.</li>
+      <li>Under Tune and save chord positions → Choose a position, enter <b>580</b> and tap Move to position.</li>
+      <li>Wait for movement to finish, then save the current position as Chord I.</li>
+      <li>Move to <b>1740</b>, wait, and save the current position as Chord IV.</li>
+      <li>Use the I and IV buttons at the top. Stop cancels a move.</li>
+      <li>Try Calibrate travel: the demo finds both ends, then stops at 2327
+          (the far end of this example's 0–2327 range). Your saved notes remain.</li>
       <li>Reload this page: the demo notes remain if browser storage is available.
           Controls always need to be enabled again.</li>
     </ol>
@@ -31,11 +31,10 @@ INTRO = '''
           Once the mechanism is clear, restore motor power for the supervised tests.
           An enabled startup-calibration setting survives the update.</li>
       <li><b>Check calibration.</b> Confirm it finds both physical ends and finishes
-          at roughly half the newly measured maximum (within ±10 counts).
-          Confirm the carriage looks physically centered.</li>
-      <li><b>Save two positions.</b> Choose two interior positions, save Note 1 and
-          Note 2, and go between them three times. Each stop should be within
-          ±10 counts; check the physical return points too.</li>
+          at the far limit, away from the motor, without returning to the middle.</li>
+      <li><b>Save two positions.</b> Choose two interior positions, save Chord I and
+          Chord IV, and go between them three times. Each stop should be within
+          ±30 counts; check the physical return points too.</li>
       <li><b>Check Stop.</b> During a Go command, tap Stop. Confirm drive cuts off
           and another move requires re-enabling the controls. Some coasting is possible.</li>
       <li><b>Check persistence.</b> Clear the mechanism, power-cycle, allow startup

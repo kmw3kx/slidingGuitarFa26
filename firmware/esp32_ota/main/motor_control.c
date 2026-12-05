@@ -24,6 +24,17 @@ static uint32_t active_ticket, previous_ticket;
 static int64_t lease_until, hold_until, cooldown_until, hold_progress_time, boot_cal_due;
 static axis_t axis;
 
+#define BLUES_LEASE_US 1500000
+static bool blues_active;
+static uint32_t blues_ticket;
+static unsigned blues_bar, blues_bpm;
+static int32_t blues_positions[3];
+static int64_t blues_lease_until, blues_next_bar, blues_bar_us;
+static const char *blues_message = "Save I, IV and V, then start the loop.";
+// Repeating 12-bar chorus: quick IV in bar 2 and V turnaround in bar 12.
+// Bar zero is initial preparation only; each later V leads directly back to I.
+static const unsigned blues_chords[12] = {0,1,0,0,1,1,0,0,2,1,0,2};
+
 static esp_err_t outputs_off(void)
 {
     esp_err_t first = ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
@@ -46,6 +57,8 @@ static esp_err_t outputs_off(void)
 static esp_err_t stop_locked(int64_t now)
 {
     active_ticket = 0; lease_until = 0; hold_until = 0; boot_cal_due = 0;
+    if (blues_active) blues_message = "Playback stopped.";
+    blues_active = false; blues_ticket = 0; blues_lease_until = 0;
     cooldown_until = now + COOLDOWN_US;
     axis_stop(&axis);
     return outputs_off();
@@ -69,12 +82,40 @@ static esp_err_t drive_locked(int direction, unsigned duty)
     else { faulted = true; stop_locked(esp_timer_get_time()); }
     return err;
 }
-static bool outward(int direction)
+static void blues_abort_locked(int64_t now, const char *message)
 {
-    if (!axis.calibrated) return false;
-    int64_t pos = axis_position(&axis, raw_count);
-    return (direction < 0 && pos <= 0) || (direction > 0 && pos >= axis.max_counts);
+    stop_locked(now); blues_message = message;
 }
+static void blues_tick_locked(int64_t now)
+{
+    if (!blues_active) return;
+    if (faulted || !encoder_ok || axis.mode == AXIS_FAULT || !axis.calibrated) {
+        blues_abort_locked(now, "Playback stopped: check the motion fault."); return;
+    }
+    if (now >= blues_lease_until) {
+        blues_abort_locked(now, "Playback stopped: phone contact was lost."); return;
+    }
+    if (!blues_bar) {
+        if (!axis_busy(&axis)) {
+            blues_bar = 1; blues_next_bar = now + blues_bar_us;
+            blues_message = "Looping 12-bar blues. Stop ends playback.";
+        }
+        return;
+    }
+    if (now < blues_next_bar) return;
+    // Never queue late chord changes or try to catch up with rapid movements.
+    if (axis_busy(&axis) || now >= blues_next_bar + blues_bar_us) {
+        blues_abort_locked(now, "Playback stopped: try a slower tempo."); return;
+    }
+    unsigned previous = blues_chords[blues_bar - 1];
+    blues_bar = blues_bar == 12 ? 1 : blues_bar + 1;
+    unsigned next = blues_chords[blues_bar - 1];
+    // Keep the same clock across choruses: no extra bar or preparation pause.
+    blues_next_bar += blues_bar_us;
+    if (next != previous && !axis_move(&axis, blues_positions[next], raw_count, now / 1000))
+        blues_abort_locked(now, "Playback stopped: chord movement was unavailable.");
+}
+
 static void control_tick(void *unused)
 {
     (void)unused;
@@ -88,10 +129,12 @@ static void control_tick(void *unused)
         if (encoder_ok && !faulted) axis_calibrate(&axis, raw_count, now / 1000);
         else axis_trip(&axis, AXIS_ENCODER_ERROR);
     }
-    if (!encoder_ok && (active_ticket || axis_busy(&axis))) {
+    if (!encoder_ok && blues_active) axis_trip(&axis, AXIS_ENCODER_ERROR);
+    blues_tick_locked(now);
+    if (!encoder_ok && (axis.calibrated || active_ticket || axis_busy(&axis))) {
         axis_trip(&axis, AXIS_ENCODER_ERROR); stop_locked(now);
     } else if (active_ticket) {
-        if (now >= lease_until || (running && now >= hold_until) || outward(drive_direction)) {
+        if (now >= lease_until || (running && now >= hold_until)) {
             stop_locked(now);
         } else if (running) {
             int64_t delta = (int64_t)raw_count - hold_progress_count;
@@ -166,7 +209,7 @@ esp_err_t motor_control_arm(uint32_t *ticket)
     xSemaphoreTake(lock, portMAX_DELAY);
     int64_t now = esp_timer_get_time();
     esp_err_t err = ESP_ERR_INVALID_STATE;
-    if (!running && !faulted && encoder_ok && !axis_busy(&axis) && !boot_cal_due && now >= cooldown_until) {
+    if (!running && !faulted && encoder_ok && !axis_busy(&axis) && !blues_active && !boot_cal_due && now >= cooldown_until) {
         uint32_t next = esp_random();
         if (!next || next == previous_ticket) next = previous_ticket == UINT32_MAX ? 1 : previous_ticket + 1;
         previous_ticket = next; active_ticket = next;
@@ -180,8 +223,8 @@ esp_err_t motor_control_hold(uint32_t ticket, int direction)
     xSemaphoreTake(lock, portMAX_DELAY);
     int64_t now = esp_timer_get_time();
     esp_err_t err = ESP_ERR_INVALID_STATE;
-    if (ticket == active_ticket && !faulted && encoder_ok && !axis_busy(&axis) && axis.mode != AXIS_FAULT) {
-        if (now >= lease_until || (running && now >= hold_until) || outward(direction)) stop_locked(now);
+    if (ticket == active_ticket && !faulted && encoder_ok && !axis_busy(&axis) && !blues_active && axis.mode != AXIS_FAULT) {
+        if (now >= lease_until || (running && now >= hold_until)) stop_locked(now);
         else if (!running || direction == drive_direction) {
             if (!running) {
                 hold_until = now + MAX_HOLD_US; lease_until = now + LEASE_US;
@@ -207,10 +250,10 @@ esp_err_t motor_control_capture_position(int32_t *position)
     int64_t current = axis_position(&axis, raw_count);
     esp_err_t err = ESP_ERR_INVALID_STATE;
     if (!running && !faulted && encoder_ok && axis.calibrated && axis.mode == AXIS_READY &&
-        !boot_cal_due && now >= cooldown_until && current >= 0 && current <= axis.max_counts) {
+        !boot_cal_due && !blues_active && now >= cooldown_until && current >= -32 && current <= (int64_t)axis.max_counts + 32) {
         // Invalidate outstanding movement tickets before the HTTP task writes flash.
         err = stop_locked(now);
-        if (err == ESP_OK) *position = (int32_t)current;
+        if (err == ESP_OK) *position = current < 0 ? 0 : current > axis.max_counts ? axis.max_counts : (int32_t)current;
     }
     xSemaphoreGive(lock);
     return err;
@@ -220,7 +263,7 @@ bool motor_control_ticket_valid(uint32_t ticket)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
     bool valid = ticket && ticket == active_ticket && esp_timer_get_time() < lease_until &&
-        !running && !faulted && encoder_ok && !axis_busy(&axis);
+        !running && !faulted && encoder_ok && !axis_busy(&axis) && !blues_active;
     xSemaphoreGive(lock); return valid;
 }
 esp_err_t motor_control_calibrate(uint32_t ticket)
@@ -228,7 +271,7 @@ esp_err_t motor_control_calibrate(uint32_t ticket)
     xSemaphoreTake(lock, portMAX_DELAY);
     int64_t now = esp_timer_get_time();
     esp_err_t err = ESP_ERR_INVALID_STATE;
-    if (ticket && ticket == active_ticket && now < lease_until && !faulted && encoder_ok && !running && !axis_busy(&axis) && now >= cooldown_until) {
+    if (ticket && ticket == active_ticket && now < lease_until && !faulted && encoder_ok && !running && !axis_busy(&axis) && !blues_active && now >= cooldown_until) {
         active_ticket = 0; lease_until = 0; boot_cal_due = 0; axis_calibrate(&axis, raw_count, now / 1000); err = ESP_OK;
     }
     xSemaphoreGive(lock); return err;
@@ -238,7 +281,7 @@ esp_err_t motor_control_move(uint32_t ticket, int32_t target)
     xSemaphoreTake(lock, portMAX_DELAY);
     int64_t now = esp_timer_get_time();
     esp_err_t err = ESP_ERR_INVALID_STATE;
-    if (ticket && ticket == active_ticket && now < lease_until && !faulted && encoder_ok && !boot_cal_due && now >= cooldown_until &&
+    if (ticket && ticket == active_ticket && now < lease_until && !faulted && encoder_ok && !boot_cal_due && !blues_active && now >= cooldown_until &&
         axis_move(&axis, target, raw_count, now / 1000)) {
         active_ticket = 0; lease_until = 0; err = ESP_OK;
     }
@@ -247,7 +290,7 @@ esp_err_t motor_control_move(uint32_t ticket, int32_t target)
 void motor_control_schedule_calibration(void)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
-    if (!faulted && !running && !axis_busy(&axis)) boot_cal_due = esp_timer_get_time() + 5000000;
+    if (!faulted && !running && !axis_busy(&axis) && !blues_active) boot_cal_due = esp_timer_get_time() + 5000000;
     xSemaphoreGive(lock);
 }
 motor_state_t motor_control_state(void)
@@ -257,13 +300,58 @@ motor_state_t motor_control_state(void)
     int64_t remaining = cooldown_until - now;
     motor_state_t state = {
         .running = running, .faulted = faulted || axis.mode == AXIS_FAULT,
-        .busy = axis_busy(&axis) || boot_cal_due != 0,
+        .busy = axis_busy(&axis) || boot_cal_due != 0 || blues_active,
+        .recoverable = !faulted && encoder_ok && !running && axis.mode == AXIS_FAULT,
+        .blues_active = blues_active, .blues_bar = blues_bar, .blues_bpm = blues_bpm, .blues_message = blues_message,
         .encoder_ok = encoder_ok, .calibrated = axis.calibrated, .centering = axis.centering,
         .direction = drive_direction, .encoder_a = encoder_a, .encoder_b = encoder_b,
         .cooldown_ms = remaining > 0 ? (unsigned)((remaining + 999) / 1000) : 0,
         .boot_calibration_ms = boot_cal_due > now ? (unsigned)((boot_cal_due - now + 999) / 1000) : 0,
         .position_counts = axis_position(&axis, raw_count), .max_counts = axis.max_counts,
         .target = axis.target, .mode = axis.mode, .axis_fault = axis.fault,
+        .fault_mode = axis.fault_mode, .fault_position_valid = axis.fault_position_valid,
+        .fault_position = axis.fault_position,
     };
     xSemaphoreGive(lock); return state;
+}
+
+esp_err_t motor_control_recover(void)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    esp_err_t err = ESP_ERR_INVALID_STATE;
+    if (!running && !faulted && encoder_ok && axis.mode == AXIS_FAULT) {
+        err = stop_locked(esp_timer_get_time());
+        if (err == ESP_OK) axis_clear_fault(&axis); // Measured misses keep calibration; never starts motion.
+    }
+    xSemaphoreGive(lock); return err;
+}
+esp_err_t motor_control_blues_start(uint32_t ticket, unsigned bpm, const int32_t positions[3])
+{
+    if (!positions || bpm < 40 || bpm > 120) return ESP_ERR_INVALID_ARG;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int64_t now = esp_timer_get_time();
+    bool valid = ticket && ticket == active_ticket && now < lease_until && !running && !faulted &&
+        encoder_ok && axis.calibrated && axis.mode == AXIS_READY && !boot_cal_due && !blues_active && now >= cooldown_until;
+    for (unsigned i = 0; i < 3; ++i) valid = valid && positions[i] >= 0 && positions[i] <= axis.max_counts;
+    esp_err_t err = ESP_ERR_INVALID_STATE;
+    if (valid && axis_move(&axis, positions[0], raw_count, now / 1000)) {
+        for (unsigned i = 0; i < 3; ++i) blues_positions[i] = positions[i];
+        active_ticket = 0; lease_until = 0;
+        blues_ticket = ticket; blues_active = true; blues_bar = 0; blues_bpm = bpm;
+        blues_bar_us = 240000000LL / bpm; blues_next_bar = 0;
+        blues_lease_until = now + BLUES_LEASE_US;
+        blues_message = "Preparing: moving to I before the clock starts.";
+        err = ESP_OK;
+    }
+    xSemaphoreGive(lock); return err;
+}
+esp_err_t motor_control_blues_keepalive(uint32_t ticket)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int64_t now = esp_timer_get_time();
+    esp_err_t err = ESP_ERR_INVALID_STATE;
+    if (blues_active && ticket && ticket == blues_ticket && now < blues_lease_until) {
+        blues_lease_until = now + BLUES_LEASE_US; err = ESP_OK;
+    }
+    xSemaphoreGive(lock); return err;
 }
