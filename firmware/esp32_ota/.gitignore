@@ -1,0 +1,21 @@
+# Local credentials and generated firmware must stay out of Git.
+/main/setup_credentials.h
+/tools/ota-server/server-key.pem
+/tools/ota-server/server-cert.pem
+**/*-key.pem
+*.key
+*.bin
+*.elf
+*.map
+/build/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+/.vscode/
+/.clangd
+/.validation/
+__pycache__/
+*.pyc
+.venv/
+venv/
+desktop.ini

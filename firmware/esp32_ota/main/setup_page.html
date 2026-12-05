@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instrument control</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { font: 17px/1.5 system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 16px; color: #172b37; background: #f4f7f8; }
+h1 { font-size: 1.8rem; margin: 0 0 8px; }
+h2 { font-size: 1.2rem; margin: 0 0 12px; }
+.card { background: #fff; border: 1px solid #cbd6dc; border-radius: 14px; padding: 20px; margin: 20px 0; }
+.version { margin: 8px 0; }
+.hint { color: #455b68; font-size: .95rem; }
+button, input { width: 100%; padding: 14px; font: inherit; border-radius: 8px; margin-top: 12px; }
+button { border: 0; background: #116b60; color: #fff; font-weight: 650; cursor: pointer; min-height: 52px; }
+button:disabled { opacity: .65; cursor: wait; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #b45100; outline-offset: 3px; }
+input { border: 1px solid #82949f; background: #fff; color: inherit; min-width: 0; }
+summary { cursor: pointer; font-weight: 650; }
+.status { padding: 12px; border-radius: 8px; background: #eef3f6; overflow-wrap: anywhere; }
+.status[data-state="success"] { background: #e2f4ea; color: #145332; }
+.status[data-state="error"] { background: #fff0ec; color: #8c2f18; }
+#settings { margin-top: 16px; }
+.position { font-size: 2rem; font-weight: 700; margin: 8px 0; }
+.hold-button { touch-action: none; user-select: none; -webkit-user-select: none; }
+.hold-button.holding { background: #904100; }
+.jog-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#stop { background: #a62424; }
+.arm { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+.arm input { width: 24px; min-width: 24px; height: 24px; margin: 2px 0 0; }
+</style>
+</head>
+<body>
+<h1>Instrument control</h1>
+<p class="hint">Use this page while connected to SlideGuitar-Setup.</p>
+<p class="version">Firmware: <strong id="version">Reading...</strong></p>
+<section class="card" aria-labelledby="test-title">
+  <h2 id="test-title">Connection test</h2>
+  <p>Tap PING to send a message to the ESP32. It will reply with PONG.</p>
+  <button id="ping" type="button">Send PING</button>
+  <p id="ping-result" class="status" role="status" aria-live="polite">Ready to test.</p>
+
+</section>
+<section class="card" aria-labelledby="motor-title">
+  <h2 id="motor-title">Motor control</h2>
+  <p>Hold a direction button to move at 80% drive. Release to stop the drive.</p>
+  <p id="motor-state" class="status" role="status">Reading motor state...</p>
+  <label class="arm"><input id="enable-motor" type="checkbox">Mechanism is clear to move — enable controls</label>
+  <div class="jog-row">
+    <button id="forward" class="hold-button" type="button" disabled>Hold forward</button>
+    <button id="reverse" class="hold-button" type="button" disabled>Hold reverse</button>
+  </div>
+  <button id="stop" type="button">Stop</button>
+  <p id="motor-message" role="status">Drive starts off. Enable the controls when you are ready.</p>
+  <p class="hint">Each hold is limited to 8 seconds. Losing contact with the phone cuts drive after about 0.35 seconds without a renewal. The motor may coast after drive is cut.</p>
+</section>
+<section class="card" aria-labelledby="encoder-title">
+  <h2 id="encoder-title">Carriage position</h2>
+  <p class="position"><span id="position-counts">—</span> <small>counts</small></p>
+  <p id="encoder-state" class="hint">Reading encoder counter...</p>
+  <p id="range-state">Travel has not been calibrated.</p>
+  <p class="hint">Before calibration, this is movement relative to power-on. After calibration, zero and maximum are the inferred travel ends.</p>
+</section>
+<section class="card" aria-labelledby="calibration-title">
+  <h2 id="calibration-title">Travel calibration</h2>
+  <button id="calibrate" type="button" disabled>Calibrate travel + enable at startup</button>
+  <p id="calibration-message" role="status">First check that encoder counts change when the carriage moves.</p>
+  <p id="auto-calibration-state" class="hint">Reading startup setting...</p>
+  <button id="disable-auto" type="button" disabled>Disable startup calibration</button>
+  <p class="hint">Calibration moves to both ends at 80% drive. A stopped encoder is treated as an end; a jam can look the same. Each travel leg has a 5-second timeout. Stop cancels motion.</p>
+</section>
+<section class="card" aria-labelledby="position-title">
+  <h2 id="position-title">Choose a position</h2>
+  <form id="position-form">
+    <label for="target-position">Position in encoder counts</label>
+    <input id="target-position" type="number" min="0" step="1" required disabled placeholder="Calibrate travel first">
+    <button id="move-position" type="submit" disabled>Move to position</button>
+  </form>
+  <p id="position-message" role="status">Calibrate first to set the available range.</p>
+  <p class="hint">The controller checks encoder feedback and makes short corrections near the target. Nominal tolerance is ±10 counts; physical accuracy and backlash still need testing.</p>
+</section>
+<details class="card">
+  <summary>Firmware update settings</summary>
+  <p class="hint">Saving switches the ESP32 to wahoo to check for updates. Its phone network will disconnect.</p>
+  <form id="settings">
+    <label for="address">Firmware update address</label>
+    <input id="address" type="url" maxlength="255" required
+           autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="https://server:8443/esp32_ota.bin">
+    <button id="save" type="submit">Save and use wahoo</button>
+  </form>
+  <p id="message" role="status">Loading saved address...</p>
+</details>
+<script>
+const address = document.getElementById('address');
+const message = document.getElementById('message');
+const save = document.getElementById('save');
+const ping = document.getElementById('ping');
+const pingResult = document.getElementById('ping-result');
+const version = document.getElementById('version');
+
+// Each request ends after five seconds if the board stops responding.
+async function requestText(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      ...options, cache: 'no-store', signal: controller.signal
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text || 'The ESP32 could not complete the request.');
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+requestText('/version')
+  .then(text => { version.textContent = text.trim(); })
+  .catch(() => { version.textContent = 'Unavailable - reconnect and reload this page.'; });
+
+requestText('/url')
+  .then(text => {
+    address.value = text;
+    message.textContent = 'Enter the full HTTPS address of your firmware file.';
+  })
+  .catch(() => { message.textContent = 'Could not read saved settings. Reconnect and reload this page.'; });
+
+ping.onclick = async () => {
+  ping.disabled = true;
+  pingResult.dataset.state = 'pending';
+  pingResult.textContent = 'Sending PING...';
+  const started = performance.now();
+  try {
+    const reply = (await requestText('/ping')).trim();
+    if (reply !== 'PONG') throw new Error('Unexpected reply');
+    const elapsed = Math.round(performance.now() - started);
+    pingResult.dataset.state = 'success';
+    pingResult.textContent = 'PONG - ESP32 replied in ' + elapsed + ' ms.';
+  } catch (error) {
+    pingResult.dataset.state = 'error';
+    pingResult.textContent = 'No PONG received. Check the ESP32 is powered and your phone is connected to SlideGuitar-Setup, then try again.';
+  } finally {
+    ping.disabled = false;
+  }
+};
+
+document.getElementById('settings').onsubmit = async event => {
+  event.preventDefault();
+  save.disabled = true;
+  message.textContent = 'Saving...';
+  enableMotor.checked = false;
+  await endHold('Switching to update mode.', true);
+  updateMotorButtons();
+  try {
+    message.textContent = await requestText('/url', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Setup-Request': '1'
+      },
+      body: address.value.trim()
+    });
+    ping.disabled = true;
+    pingResult.dataset.state = 'pending';
+    pingResult.textContent = 'ESP32 is restarting. Setup Wi-Fi will disconnect.';
+  } catch (error) {
+    message.textContent = error.name === 'AbortError' || error instanceof TypeError
+      ? 'Connection lost. Reconnect to setup Wi-Fi and check the saved address before trying again.'
+      : error.message;
+    save.disabled = false;
+  }
+};
+
+const enableMotor = document.getElementById('enable-motor');
+const forward = document.getElementById('forward');
+const reverse = document.getElementById('reverse');
+const stop = document.getElementById('stop');
+const motorState = document.getElementById('motor-state');
+const motorMessage = document.getElementById('motor-message');
+const positionCounts = document.getElementById('position-counts');
+const encoderState = document.getElementById('encoder-state');
+const rangeState = document.getElementById('range-state');
+const calibrate = document.getElementById('calibrate');
+const calibrationMessage = document.getElementById('calibration-message');
+const autoState = document.getElementById('auto-calibration-state');
+const disableAuto = document.getElementById('disable-auto');
+const targetPosition = document.getElementById('target-position');
+const movePosition = document.getElementById('move-position');
+const positionMessage = document.getElementById('position-message');
+let lastState = null;
+let motorConnected = false;
+let motorReady = false;
+let encoderReady = false;
+let held = null;
+let statusPending = false;
+let stopping = false;
+let actionPending = false;
+let actionEpoch = 0;
+
+function updateMotorButtons() {
+  const enabled = enableMotor.checked && motorConnected && !stopping && !actionPending && !document.hidden;
+  forward.disabled = !enabled || (held ? held.button !== forward : !motorReady);
+  reverse.disabled = !enabled || (held ? held.button !== reverse : !motorReady);
+  const idle = motorConnected && encoderReady && !held && !stopping && !actionPending &&
+    lastState && !lastState.running && !lastState.busy && lastState.cooldown_ms === 0;
+  calibrate.disabled = !idle || !enableMotor.checked;
+  disableAuto.disabled = !motorConnected || actionPending || !(lastState && lastState.auto_calibration);
+  targetPosition.disabled = !(idle && lastState.calibrated && !lastState.faulted);
+  movePosition.disabled = targetPosition.disabled || !enableMotor.checked;
+}
+
+function post(path, headers = {}, timeout = 800) {
+  return requestText(path, {method: 'POST', headers: {'X-Setup-Request': '1', ...headers}}, timeout);
+}
+
+async function endHold(text, disarm = false) {
+  ++actionEpoch; // Cancel any start request whose preparation is still in flight.
+  const session = held;
+  held = null;
+  if (disarm) enableMotor.checked = false;
+  if (session) {
+    clearTimeout(session.timer);
+    session.button.classList.remove('holding');
+    if (session.pointerId !== null && session.button.hasPointerCapture(session.pointerId)) {
+      session.button.releasePointerCapture(session.pointerId);
+    }
+  }
+  motorReady = false;
+  motorMessage.textContent = text;
+  if (stopping) { updateMotorButtons(); return; }
+  stopping = true;
+  updateMotorButtons();
+  try {
+    await post('/motor/stop');
+  } catch (error) {
+    enableMotor.checked = false;
+    motorMessage.textContent = 'Stop reply not received. Automatic lost-contact cutoff remains active.';
+  } finally {
+    stopping = false;
+    updateMotorButtons();
+  }
+}
+
+async function renewHold(session) {
+  if (held !== session) return;
+  if (document.hidden || !enableMotor.checked || performance.now() - session.started >= 8000) {
+    await endHold('Hold ended. Release and press again when ready.');
+    return;
+  }
+  try {
+    await post('/motor/hold', {'X-Motor-Ticket': session.ticket, 'X-Motor-Direction': String(session.direction)}, 250);
+    if (held !== session) return;
+    motorMessage.textContent = 'Moving — release the button to stop.';
+    // Only one renewal can be in flight. Delayed requests cannot queue up movement.
+    session.timer = setTimeout(() => renewHold(session), 80);
+  } catch (error) {
+    if (held === session) await endHold('Hold ended. Check the connection, then release and press again.', true);
+  }
+}
+
+async function beginHold(button, direction, pointerId = null, key = null) {
+  if (held || stopping || actionPending || button.disabled || !enableMotor.checked || document.hidden) return;
+  const session = {button, direction, pointerId, key, ticket: null, timer: null, started: performance.now()};
+  held = session;
+  motorReady = false;
+  button.classList.add('holding');
+  if (pointerId !== null) {
+    try { button.setPointerCapture(pointerId); } catch (error) { await endHold('Touch cancelled.'); return; }
+  }
+  motorMessage.textContent = 'Starting hold...';
+  updateMotorButtons();
+  try {
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (held !== session) return; // Releasing during setup must never start the motor later.
+    if (!/^[0-9a-f]{8}$/.test(arm.ticket)) throw new Error('Invalid press ticket');
+    session.ticket = arm.ticket;
+    await renewHold(session);
+  } catch (error) {
+    if (held === session) await endHold('Could not start. Release and try again when ready.', true);
+  }
+}
+
+async function refreshMotorState() {
+  if (document.hidden || statusPending || actionPending) return;
+  statusPending = true;
+  try {
+    const state = JSON.parse(await requestText('/motor/state', {}, 1200));
+    if (typeof state.running !== 'boolean' || typeof state.faulted !== 'boolean' || typeof state.cooldown_ms !== 'number') throw new Error('Invalid state');
+    motorConnected = true;
+    lastState = state;
+    motorReady = !state.running && !state.faulted && !state.busy && state.cooldown_ms === 0;
+    motorState.dataset.state = state.faulted ? 'error' : 'success';
+    const modeText = {
+      finding_zero: 'Calibrating: moving toward zero.', backing_off: 'Calibrating: backing away to check encoder movement.',
+      reversing_to_zero: 'Calibrating: preparing to approach zero.', reversing_to_max: 'Zero found. Preparing to measure full travel.',
+      finding_max: 'Calibrating: measuring travel to the other end.', moving_to_target: 'Moving to the requested position.',
+      settling: 'Checking position after stopping.', adjusting_position: 'Making a short position correction.'
+    };
+    motorState.textContent = state.faulted ? (state.error || 'Drive fault — stop and check the board.')
+      : state.boot_calibration_ms > 0 ? 'Startup calibration in ' + Math.ceil(state.boot_calibration_ms / 1000) + ' seconds. Stop cancels it.'
+      : state.busy ? (modeText[state.mode] || 'Movement in progress.')
+      : state.running ? 'Drive active — release the held button to stop.'
+      : state.cooldown_ms > 0 ? 'Drive off — brief pause before the next command.' : 'Drive off — ready.';
+    rangeState.textContent = state.calibrated ? 'Calibrated range: 0 to ' + state.max_counts + ' counts.' : 'Travel has not been calibrated.';
+    autoState.textContent = state.auto_calibration ? 'Startup calibration enabled: power-on will move the carriage after a 5-second delay.'
+      : 'Startup calibration disabled. The carriage stays still at power-on.';
+    if (state.calibrated) {
+      targetPosition.max = String(state.max_counts);
+      targetPosition.placeholder = '0 to ' + state.max_counts;
+      positionMessage.textContent = state.busy ? 'Target: ' + state.target + ' counts.'
+        : 'Current: ' + state.position_counts + ' · target: ' + state.target + ' counts.';
+    } else {
+      targetPosition.placeholder = 'Calibrate travel first';
+      positionMessage.textContent = 'Calibrate first to set the available range.';
+    }
+    if (state.faulted) calibrationMessage.textContent = state.error || 'Drive fault. Check the board.';
+    else if (state.busy && !state.calibrated) calibrationMessage.textContent = modeText[state.mode] || motorState.textContent;
+    else if (state.calibrated) calibrationMessage.textContent = 'Travel learned from stopped encoder motion. Check that both physical ends were reached.';
+    encoderReady = state.encoder_ok === true && Number.isInteger(state.position_counts);
+    positionCounts.textContent = encoderReady ? String(state.position_counts) : '—';
+    encoderState.textContent = encoderReady ? 'A: ' + state.encoder_a + ' · B: ' + state.encoder_b + ' · counter active'
+      : 'Encoder counter unavailable.';
+    if (state.faulted && held) await endHold('Drive fault. Controls disabled.', true);
+  } catch (error) {
+    motorConnected = false;
+    motorReady = false;
+    encoderReady = false;
+    enableMotor.checked = false;
+    motorState.dataset.state = 'error';
+    motorState.textContent = 'Connection lost. Rejoin SlideGuitar-Setup to continue.';
+    if (held) await endHold('Connection lost. Controls disabled.', true);
+  } finally {
+    statusPending = false;
+    updateMotorButtons();
+  }
+}
+
+for (const [button, direction] of [[forward, 1], [reverse, -1]]) {
+  button.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    beginHold(button, direction, event.pointerId);
+  });
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  button.addEventListener('lostpointercapture', event => {
+    if (held && held.pointerId === event.pointerId) endHold('Touch released. Drive off.');
+  });
+  button.addEventListener('keydown', event => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) beginHold(button, direction, null, event.code);
+  });
+  // A click by itself must not latch the motor on.
+  button.addEventListener('click', event => event.preventDefault());
+  button.addEventListener('blur', () => { if (held && held.button === button) endHold('Control released. Drive off.'); });
+}
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, event => {
+    if (held && held.pointerId === event.pointerId) endHold('Released. Drive off.');
+  }, true);
+}
+document.addEventListener('pointermove', event => {
+  if (!held || held.pointerId !== event.pointerId) return;
+  const rect = held.button.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+    endHold('Finger moved off the button. Drive off.');
+  }
+}, true);
+document.addEventListener('keyup', event => {
+  if (held && held.key === event.code) endHold('Released. Drive off.');
+}, true);
+stop.onclick = () => endHold('Stopped. Controls disabled.', true);
+enableMotor.onchange = () => {
+  updateMotorButtons();
+  if (!enableMotor.checked) endHold('Controls disabled.', true);
+};
+calibrate.onclick = async () => {
+  if (calibrate.disabled || held) return;
+  actionPending = true;
+  motorReady = false;
+  updateMotorButtons();
+  calibrationMessage.textContent = 'Starting full-travel calibration...';
+  try {
+    const epoch = ++actionEpoch;
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) return;
+    await post('/calibration/start', {'X-Motor-Ticket': arm.ticket}, 2000);
+    calibrationMessage.textContent = 'Calibration started. Stop cancels it.';
+  } catch (error) { calibrationMessage.textContent = 'Could not start calibration: ' + error.message; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+disableAuto.onclick = async () => {
+  if (disableAuto.disabled) return;
+  await endHold('Stopping and disabling startup calibration.', true);
+  actionPending = true;
+  updateMotorButtons();
+  try { await post('/calibration/disable', {}, 2000); }
+  catch (error) { calibrationMessage.textContent = 'Could not save the startup setting. Check the connection.'; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+document.getElementById('position-form').onsubmit = async event => {
+  event.preventDefault();
+  if (movePosition.disabled || held || !lastState || !lastState.calibrated) return;
+  const value = targetPosition.value.trim();
+  if (!/^\d+$/.test(value) || Number(value) > lastState.max_counts) {
+    positionMessage.textContent = 'Enter a whole number from 0 to ' + lastState.max_counts + '.'; return;
+  }
+  actionPending = true;
+  motorReady = false;
+  updateMotorButtons();
+  try {
+    const epoch = ++actionEpoch;
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) return;
+    await post('/position', {'X-Target-Position': value, 'X-Motor-Ticket': arm.ticket});
+    positionMessage.textContent = 'Moving to ' + value + ' counts.';
+  } catch (error) { positionMessage.textContent = 'Move was not accepted: ' + error.message; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+function leavePage() {
+  endHold('Page inactive. Controls disabled.', true);
+  enableMotor.checked = false;
+  updateMotorButtons();
+  fetch('/motor/stop', {method: 'POST', headers: {'X-Setup-Request': '1'}, keepalive: true}).catch(() => {});
+}
+window.addEventListener('blur', leavePage);
+window.addEventListener('pagehide', leavePage);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leavePage();
+  else refreshMotorState();
+});
+refreshMotorState();
+setInterval(refreshMotorState, 250);
+
+</script>
+</body>
+</html>
