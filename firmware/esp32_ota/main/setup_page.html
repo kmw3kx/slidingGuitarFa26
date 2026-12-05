@@ -27,7 +27,12 @@ summary { cursor: pointer; font-weight: 650; }
 .hold-button { touch-action: none; user-select: none; -webkit-user-select: none; }
 .hold-button.holding { background: #904100; }
 .jog-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-#stop { background: #a62424; }
+#stop, #stop-notes { background: #a62424; }
+.notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.note { border: 1px solid #cbd6dc; border-radius: 10px; padding: 14px; min-width: 0; }
+.note h3 { margin: 0; font-size: 1.1rem; }
+.note .secondary { background: #e8eff1; color: #244752; }
+@media (max-width: 420px) { .notes-grid { grid-template-columns: 1fr; } }
 .arm { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
 .arm input { width: 24px; min-width: 24px; height: 24px; margin: 2px 0 0; }
 </style>
@@ -69,7 +74,28 @@ summary { cursor: pointer; font-weight: 650; }
   <p id="calibration-message" role="status">First check that encoder counts change when the carriage moves.</p>
   <p id="auto-calibration-state" class="hint">Reading startup setting...</p>
   <button id="disable-auto" type="button" disabled>Disable startup calibration</button>
-  <p class="hint">Calibration moves to both ends at 80% drive. A stopped encoder is treated as an end; a jam can look the same. Each travel leg has a 5-second timeout. Stop cancels motion.</p>
+  <p class="hint">Calibration moves to both ends at 80% drive, then returns to the middle. A stopped encoder is treated as an end; a jam can look the same. Each travel leg has a 5-second timeout. Stop cancels motion.</p>
+</section>
+<section class="card" aria-labelledby="notes-title">
+  <h2 id="notes-title">Two saved notes</h2>
+  <p>Move to a position, then save it as Note 1 or Note 2. Tap Go to return to that position.</p>
+  <div class="notes-grid">
+    <div class="note">
+      <h3>Note 1</h3>
+      <p id="note-1-position" class="hint">Reading saved position...</p>
+      <button id="note-1-go" type="button" disabled>Go to Note 1</button>
+      <button id="note-1-save" class="secondary" type="button" disabled>Save current as Note 1</button>
+    </div>
+    <div class="note">
+      <h3>Note 2</h3>
+      <p id="note-2-position" class="hint">Reading saved position...</p>
+      <button id="note-2-go" type="button" disabled>Go to Note 2</button>
+      <button id="note-2-save" class="secondary" type="button" disabled>Save current as Note 2</button>
+    </div>
+  </div>
+  <button id="stop-notes" type="button">Stop</button>
+  <p id="notes-message" class="status" role="status" aria-live="polite">Calibrate travel before saving or moving to a note.</p>
+  <p class="hint">Saved on the ESP32, including after power-off. Replace with current changes that note's saved position. Calibration returns to the middle and keeps your notes.</p>
 </section>
 <section class="card" aria-labelledby="position-title">
   <h2 id="position-title">Choose a position</h2>
@@ -79,7 +105,7 @@ summary { cursor: pointer; font-weight: 650; }
     <button id="move-position" type="submit" disabled>Move to position</button>
   </form>
   <p id="position-message" role="status">Calibrate first to set the available range.</p>
-  <p class="hint">The controller checks encoder feedback and makes short corrections near the target. Nominal tolerance is ±10 counts; physical accuracy and backlash still need testing.</p>
+  <p class="hint">The controller smoothly reduces motor power as it approaches the target, then stops. Nominal tolerance is ±10 counts; stopping accuracy depends on the mechanism and approach tuning.</p>
 </section>
 <details class="card">
   <summary>Firmware update settings</summary>
@@ -190,6 +216,13 @@ const disableAuto = document.getElementById('disable-auto');
 const targetPosition = document.getElementById('target-position');
 const movePosition = document.getElementById('move-position');
 const positionMessage = document.getElementById('position-message');
+const notesMessage = document.getElementById('notes-message');
+const noteControls = [1, 2].map(slot => ({
+  slot,
+  go: document.getElementById('note-' + slot + '-go'),
+  save: document.getElementById('note-' + slot + '-save'),
+  position: document.getElementById('note-' + slot + '-position')
+}));
 let lastState = null;
 let motorConnected = false;
 let motorReady = false;
@@ -210,6 +243,20 @@ function updateMotorButtons() {
   disableAuto.disabled = !motorConnected || actionPending || !(lastState && lastState.auto_calibration);
   targetPosition.disabled = !(idle && lastState.calibrated && !lastState.faulted);
   movePosition.disabled = targetPosition.disabled || !enableMotor.checked;
+  const notes = lastState && lastState.notes;
+  const validNotes = Array.isArray(notes) && notes.length === 2 && notes.every(n => Number.isInteger(n) && n >= -1);
+  for (const control of noteControls) {
+    const position = validNotes ? notes[control.slot - 1] : -1;
+    const inRange = lastState && lastState.calibrated && position >= 0 && position <= lastState.max_counts;
+    control.go.disabled = !enabled || !idle || !lastState.calibrated || lastState.faulted || !inRange || !validNotes;
+    control.save.disabled = !idle || document.hidden || !lastState.calibrated || lastState.faulted || !validNotes ||
+      lastState.position_counts < 0 || lastState.position_counts > lastState.max_counts;
+    if (validNotes) {
+      control.position.textContent = position < 0 ? 'Not saved yet.' : position + ' counts' +
+        (lastState.calibrated && !inRange ? ' — outside this calibration; save again.' : '');
+      control.save.textContent = position < 0 ? 'Save current as Note ' + control.slot : 'Replace Note ' + control.slot + ' with current';
+    }
+  }
 }
 
 function post(path, headers = {}, timeout = 800) {
@@ -297,10 +344,11 @@ async function refreshMotorState() {
       finding_zero: 'Calibrating: moving toward zero.', backing_off: 'Calibrating: backing away to check encoder movement.',
       reversing_to_zero: 'Calibrating: preparing to approach zero.', reversing_to_max: 'Zero found. Preparing to measure full travel.',
       finding_max: 'Calibrating: measuring travel to the other end.', moving_to_target: 'Moving to the requested position.',
-      settling: 'Checking position after stopping.', adjusting_position: 'Making a short position correction.'
+      settling: 'Checking position after the smooth approach.'
     };
     motorState.textContent = state.faulted ? (state.error || 'Drive fault — stop and check the board.')
       : state.boot_calibration_ms > 0 ? 'Startup calibration in ' + Math.ceil(state.boot_calibration_ms / 1000) + ' seconds. Stop cancels it.'
+      : state.centering ? 'Calibration: returning to the middle (' + state.target + ' counts).'
       : state.busy ? (modeText[state.mode] || 'Movement in progress.')
       : state.running ? 'Drive active — release the held button to stop.'
       : state.cooldown_ms > 0 ? 'Drive off — brief pause before the next command.' : 'Drive off — ready.';
@@ -317,6 +365,7 @@ async function refreshMotorState() {
       positionMessage.textContent = 'Calibrate first to set the available range.';
     }
     if (state.faulted) calibrationMessage.textContent = state.error || 'Drive fault. Check the board.';
+    else if (state.centering) calibrationMessage.textContent = 'Both ends found. Returning to the middle: ' + state.target + ' counts. Stop cancels it.';
     else if (state.busy && !state.calibrated) calibrationMessage.textContent = modeText[state.mode] || motorState.textContent;
     else if (state.calibrated) calibrationMessage.textContent = 'Travel learned from stopped encoder motion. Check that both physical ends were reached.';
     encoderReady = state.encoder_ok === true && Number.isInteger(state.position_counts);
@@ -373,6 +422,7 @@ document.addEventListener('keyup', event => {
   if (held && held.key === event.code) endHold('Released. Drive off.');
 }, true);
 stop.onclick = () => endHold('Stopped. Controls disabled.', true);
+document.getElementById('stop-notes').onclick = stop.onclick;
 enableMotor.onchange = () => {
   updateMotorButtons();
   if (!enableMotor.checked) endHold('Controls disabled.', true);
@@ -420,6 +470,41 @@ document.getElementById('position-form').onsubmit = async event => {
   } catch (error) { positionMessage.textContent = 'Move was not accepted: ' + error.message; }
   finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
 };
+for (const control of noteControls) {
+  control.save.onclick = async () => {
+    if (control.save.disabled || held || actionPending || document.hidden) return;
+    actionPending = true;
+    ++actionEpoch;
+    updateMotorButtons();
+    notesMessage.textContent = 'Saving Note ' + control.slot + '...';
+    try {
+      const saved = JSON.parse(await post('/notes/save', {'X-Note-Slot': String(control.slot)}, 2000));
+      notesMessage.textContent = 'Note ' + control.slot + ' saved at ' + saved.position + ' counts. It will stay saved after power-off.';
+    } catch (error) {
+      notesMessage.textContent = 'Could not save Note ' + control.slot + ': ' + error.message;
+    } finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+  };
+  control.go.onclick = async () => {
+    if (control.go.disabled || held || actionPending || document.hidden || !enableMotor.checked) return;
+    actionPending = true;
+    motorReady = false;
+    updateMotorButtons();
+    notesMessage.textContent = 'Preparing to move to Note ' + control.slot + '...';
+    const epoch = ++actionEpoch;
+    try {
+      const arm = JSON.parse(await post('/motor/arm'));
+      if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) {
+        notesMessage.textContent = 'Move cancelled.';
+        return;
+      }
+      await post('/notes/move', {'X-Note-Slot': String(control.slot), 'X-Motor-Ticket': arm.ticket});
+      notesMessage.textContent = epoch === actionEpoch ? 'Moving to Note ' + control.slot + '. Stop cancels it.' : 'Stop requested.';
+    } catch (error) {
+      notesMessage.textContent = 'Move was not accepted: ' + error.message;
+    } finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+  };
+}
+
 function leavePage() {
   endHold('Page inactive. Controls disabled.', true);
   enableMotor.checked = false;

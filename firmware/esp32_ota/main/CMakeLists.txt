@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "station_example_main.c" "motor_control.c" "encoder.c" "axis_control.c"
+    SRCS "station_example_main.c" "motor_control.c" "encoder.c" "axis_control.c" "saved_positions.c"
     PRIV_REQUIRES
         esp_wifi
         nvs_flash

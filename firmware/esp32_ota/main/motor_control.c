@@ -13,11 +13,12 @@
 #define ARM_US 1000000
 #define MAX_HOLD_US 8000000
 #define COOLDOWN_US 500000
-#define PWM_DUTY 204
+#define PWM_DUTY AXIS_MAX_DUTY
 static SemaphoreHandle_t lock;
 static esp_timer_handle_t stop_timer;
 static bool running, faulted, encoder_ok;
 static int drive_direction, encoder_a, encoder_b;
+static unsigned drive_duty;
 static int32_t raw_count, hold_start_count, hold_progress_count;
 static uint32_t active_ticket, previous_ticket;
 static int64_t lease_until, hold_until, cooldown_until, hold_progress_time, boot_cal_due;
@@ -28,7 +29,7 @@ static esp_err_t outputs_off(void)
     esp_err_t first = ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
     esp_err_t second = ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, 0);
     running = false;
-    drive_direction = 0;
+    drive_direction = 0; drive_duty = 0;
     if (first != ESP_OK || second != ESP_OK) {
         faulted = true;
         gpio_reset_pin(MOTOR_IN1);
@@ -49,15 +50,22 @@ static esp_err_t stop_locked(int64_t now)
     axis_stop(&axis);
     return outputs_off();
 }
-static esp_err_t drive_locked(int direction)
+static esp_err_t drive_locked(int direction, unsigned duty)
 {
-    if (direction == drive_direction && running == (direction != 0)) return ESP_OK;
-    esp_err_t err = outputs_off();
-    if (!direction || err != ESP_OK) return err;
+    if (!direction || !duty) return running ? outputs_off() : ESP_OK;
+    if ((direction != 1 && direction != -1) || duty > PWM_DUTY) {
+        faulted = true; stop_locked(esp_timer_get_time()); return ESP_ERR_INVALID_ARG;
+    }
+    if (direction == drive_direction && running && duty == drive_duty) return ESP_OK;
+    // Same-direction speed changes update PWM directly: do not insert an off pulse.
+    // A start or reversal always clears both outputs before enabling one channel.
+    esp_err_t err = ESP_OK;
+    if (!running || direction != drive_direction) err = outputs_off();
+    if (err != ESP_OK) return err;
     ledc_channel_t channel = direction == 1 ? LEDC_CHANNEL_0 : LEDC_CHANNEL_1;
-    err = ledc_set_duty(LEDC_LOW_SPEED_MODE, channel, PWM_DUTY);
+    err = ledc_set_duty(LEDC_LOW_SPEED_MODE, channel, duty);
     if (err == ESP_OK) err = ledc_update_duty(LEDC_LOW_SPEED_MODE, channel);
-    if (err == ESP_OK) { running = true; drive_direction = direction; }
+    if (err == ESP_OK) { running = true; drive_direction = direction; drive_duty = duty; }
     else { faulted = true; stop_locked(esp_timer_get_time()); }
     return err;
 }
@@ -97,7 +105,7 @@ static void control_tick(void *unused)
         }
     } else if (axis_busy(&axis)) {
         int direction = axis_update(&axis, raw_count, now / 1000);
-        if (drive_locked(direction) != ESP_OK) stop_locked(now);
+        if (drive_locked(direction, axis.duty) != ESP_OK) stop_locked(now);
     }
     xSemaphoreGive(lock);
 }
@@ -178,7 +186,7 @@ esp_err_t motor_control_hold(uint32_t ticket, int direction)
             if (!running) {
                 hold_until = now + MAX_HOLD_US; lease_until = now + LEASE_US;
                 hold_start_count = raw_count; hold_progress_count = raw_count; hold_progress_time = now;
-                err = drive_locked(direction);
+                err = drive_locked(direction, PWM_DUTY);
                 if (err != ESP_OK) stop_locked(now);
             } else { lease_until = now + LEASE_US; err = ESP_OK; }
         }
@@ -191,6 +199,23 @@ esp_err_t motor_control_stop(void)
     esp_err_t err = stop_locked(esp_timer_get_time());
     xSemaphoreGive(lock); return err;
 }
+esp_err_t motor_control_capture_position(int32_t *position)
+{
+    if (!position) return ESP_ERR_INVALID_ARG;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int64_t now = esp_timer_get_time();
+    int64_t current = axis_position(&axis, raw_count);
+    esp_err_t err = ESP_ERR_INVALID_STATE;
+    if (!running && !faulted && encoder_ok && axis.calibrated && axis.mode == AXIS_READY &&
+        !boot_cal_due && now >= cooldown_until && current >= 0 && current <= axis.max_counts) {
+        // Invalidate outstanding movement tickets before the HTTP task writes flash.
+        err = stop_locked(now);
+        if (err == ESP_OK) *position = (int32_t)current;
+    }
+    xSemaphoreGive(lock);
+    return err;
+}
+
 bool motor_control_ticket_valid(uint32_t ticket)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
@@ -233,7 +258,7 @@ motor_state_t motor_control_state(void)
     motor_state_t state = {
         .running = running, .faulted = faulted || axis.mode == AXIS_FAULT,
         .busy = axis_busy(&axis) || boot_cal_due != 0,
-        .encoder_ok = encoder_ok, .calibrated = axis.calibrated,
+        .encoder_ok = encoder_ok, .calibrated = axis.calibrated, .centering = axis.centering,
         .direction = drive_direction, .encoder_a = encoder_a, .encoder_b = encoder_b,
         .cooldown_ms = remaining > 0 ? (unsigned)((remaining + 999) / 1000) : 0,
         .boot_calibration_ms = boot_cal_due > now ? (unsigned)((boot_cal_due - now + 999) / 1000) : 0,

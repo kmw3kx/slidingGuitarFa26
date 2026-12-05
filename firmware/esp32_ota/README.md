@@ -1,13 +1,20 @@
-# ESP32 phone control and calibration — 1.0.6
+# ESP32 phone control and smooth positioning — 1.0.8
 
-This is the ESP-IDF project tested on the sliding-guitar carriage on December 4,
-2026. A phone can hold the motor in either direction, read the encoder, calibrate
+This extends the ESP-IDF 1.0.6 carriage checkpoint tested on December 4, 2026.
+Version 1.0.7 added two saved positions and a midpoint return after calibration.
+Version 1.0.8 adds a continuous, slower approach in place of correction pulses. A phone can hold the motor in either direction, read the encoder, calibrate
 travel, and command a position. It retains the earlier HTTPS firmware updater.
 
 Start with [WIRING.md](WIRING.md) and the phone procedure below. See
 [CHECKPOINT.md](CHECKPOINT.md) for measured results and [TEAM_HANDOFF.md](TEAM_HANDOFF.md)
 for another laptop. The earlier sketches elsewhere in the repository are separate
 applications; their pin assumptions and startup behavior may differ.
+
+**Current validation:** the team confirmed 1.0.7 midpoint return and both saved
+notes on the instrument. Version 1.0.8 was installed over USB and startup-verified
+on December 5, 2026 with motor power off. The team then reported that the smoother
+approach works. Measured stopping error, pitch repeatability and saved-note
+power-cycle results remain unrecorded. See CHANGELOG.md for test details.
 
 ## Run the existing board from a phone
 
@@ -16,12 +23,12 @@ applications; their pin assumptions and startup behavior may differ.
    required for phone control.
 2. Join **SlideGuitar-Setup** with the privately shared password. A no-internet
    warning is expected. Only one phone/client can join at a time.
-3. Open **http://192.168.4.1/** and confirm firmware **1.0.6**. Reload the page after
+3. Open **http://192.168.4.1/** and confirm firmware **1.0.8** after installing this build. Reload the page after
    an update. Use **Send PING** for a connection check.
 4. Check **Mechanism is clear to move — enable controls**. Hold a direction button
    to move; release to stop. Confirm encoder counts change with carriage motion.
 5. Select **Calibrate travel + enable at startup**. It finds the zero end and then
-   the maximum end using encoder motion stopping. It finishes at the maximum end.
+   the maximum end using encoder motion stopping. It then returns to the middle of the newly measured range.
 6. Enter a whole-number position between zero and the displayed maximum and select
    **Move to position**. Position units are quadrature encoder counts, not mm or
    musical notes. The current stopping tolerance is ±10 counts.
@@ -43,6 +50,38 @@ Stopping turns both driver inputs off and coasts; it is not an active brake.
 A disabled calibration button usually means controls are not enabled, the page
 has not received encoder status, or the mechanism is still busy/in cooldown.
 Read the status on the page before trying again.
+
+## Smooth target approach
+
+Position moves run at up to 80% PWM, reducing duty toward 45% over the final fifth
+of calibrated travel. The floor retains torque against friction; it is initial
+tuning, not a measured minimum. Manual holds and endpoint calibration remain
+at 80%. After entering ±10 counts, drive turns off and position is checked after
+coasting. No correction-pulse train is issued. If coast leaves the target band,
+a visible fault requires recalibration and review of approach tuning.
+
+`APPROACH_MIN_DUTY` and the bounded approach zone in `main/axis_control.c` are
+the initial tuning controls. These simulations do not establish physical stopping
+accuracy or pitch accuracy. Test short and long moves in both directions before
+using the two positions in a musical pattern.
+
+## Two saved notes
+
+After calibration, use a held move or enter a position to place the carriage.
+When it has stopped, select **Save current as Note 1** or **Save current as Note 2**.
+Then enable controls and select **Go to Note 1/2** to return there. The Stop button
+beside the notes cancels movement. **Replace Note 1/2 with current** overwrites
+only that note, without moving the carriage.
+
+Positions are stored on the ESP32 in NVS, not just in the phone browser. Power-off,
+page reload and normal firmware updates preserve them. Calibration does not
+change the saved counts. The next boot must complete calibration before a note
+can move. A saved position beyond a newly measured maximum is shown as out of
+range and cannot move until replaced. Erasing NVS/flash clears the notes.
+
+The labels are Note 1 and Note 2; no pitch detection or automatic string tuning
+is implemented. Use a tuner when choosing musical positions. Calibration always
+returns to the midpoint independently of these notes.
 
 ## Build on a laptop
 
@@ -76,7 +115,8 @@ The source is split into:
 - `station_example_main.c`: Wi-Fi modes, HTTP routes, saved settings and HTTPS OTA.
 - `motor_control.c`: PWM output, timed holds, command tickets and motor supervision.
 - `encoder.c`: hardware quadrature pulse counting on GPIO 32/33.
-- `axis_control.c`: calibration and position-move state machine.
+- `axis_control.c`: calibration, midpoint return and position-move state machine.
+- `saved_positions.c`: two persistent NVS note positions.
 - `setup_page.html`: the phone interface embedded in the firmware.
 
 ## USB installation and recovery
@@ -108,7 +148,7 @@ An existing board trusts that identity. The server needs the matching
 Place them beside `tools/ota-server/ota_server.py`, outside its served
 `firmware/` directory. They are ignored by Git.
 
-1. Change the root project version to a new value, e.g. **1.0.7**, and build.
+1. Change the root project version to a new value, e.g. **1.0.8**, and build.
 2. Stop the HTTPS server before replacing its application binary, then run:
 
 ```powershell
@@ -159,9 +199,9 @@ Calibration requires observed movement, bounds each leg to five seconds and reje
 implausibly short travel, but these checks do not make it an unattended safety system.
 See [WIRING.md](WIRING.md) before reproducing this setup.
 
-Next: saved positions, measured note mapping with a tuner, and wired Daisy/MIDI
+Next: measured note mapping with a tuner and wired Daisy/MIDI
 commands. The Daisy is intended to hold songs; this firmware does not yet implement
-MIDI, saved note presets, timed musical trajectories or long-duration qualification.
+MIDI, automatic pitch mapping, timed musical trajectories or long-duration qualification.
 
 Deployment work also remains: durable network ownership/hosting, tested reconnect
 and outage behavior, rollback/health checks, version policy and certificate rotation.
@@ -171,3 +211,9 @@ The motor endpoints exist only on the password-protected AP, not the campus list
 
 References: [ESP-IDF OTA](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/system/ota.html),
 [ESP HTTPS OTA](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/system/esp_https_ota.html).
+
+## Regression checks
+
+See [tests/README.md](tests/README.md) for hardware-free midpoint, storage and
+phone-interaction tests. Physical results from 1.0.6 remain recorded separately
+in CHECKPOINT.md; they are not a hardware qualification of the new 1.0.7 behavior.

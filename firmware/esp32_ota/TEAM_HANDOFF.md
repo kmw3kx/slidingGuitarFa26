@@ -1,8 +1,15 @@
 # Continue on another laptop or phone
 
-The tested board is running **1.0.6**. It now supports phone motor control,
-encoder feedback, startup calibration and requested positions. Its startup
-calibration flag is enabled; power-on causes a full-travel calibration.
+This branch now builds **1.0.8**, adding a smoother position approach to the two
+saved notes and midpoint return introduced in 1.0.7. See CHANGELOG.md for its validation status. The physical
+checkpoint below describes the previously tested 1.0.6 board.
+
+The board now starts **1.0.8**, installed and startup-verified over USB on
+December 5, 2026 with motor power off. The team previously confirmed the 1.0.7
+midpoint return and two saved notes, and subsequently reported that the 1.0.8
+smooth approach works. Measured stopping-error/pitch checks, a separate Stop test
+and saved-note power-cycle persistence checks remain unreported.
+Startup calibration remains enabled: power-on causes a full-travel calibration.
 
 ## Use the existing board without building
 
@@ -38,7 +45,7 @@ The key and binary (which embeds the setup password) must not be published to Gi
 Do not share personal UVA login credentials.
 
 Follow the README's build/publish/Save-and-use-wahoo procedure with a new version
-number, e.g. 1.0.7. A new laptop has a different IP and may have different firewall
+number, e.g. 1.0.8. A new laptop has a different IP and may have different firewall
 rules. If the matching server key is unavailable, plan a trust change through USB
 or the existing trusted updater; changing the download address alone cannot make
 a new certificate trusted.

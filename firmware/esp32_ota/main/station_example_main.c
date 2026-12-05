@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include "motor_control.h"
 #include "encoder.h"
+#include "saved_positions.h"
 #include <inttypes.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -634,6 +635,49 @@ static esp_err_t position_post(httpd_req_t *req)
     if (value > (uint32_t)state.max_counts) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Target exceeds calibrated travel.");
     return motor_reply(req, motor_control_move(ticket, (int32_t)value));
 }
+static bool request_saved_slot(httpd_req_t *req, unsigned *slot)
+{
+    char text[2];
+    if (httpd_req_get_hdr_value_str(req, "X-Note-Slot", text, sizeof(text)) != ESP_OK ||
+        (strcmp(text, "1") != 0 && strcmp(text, "2") != 0)) return false;
+    *slot = (unsigned)(text[0] - '1');
+    return true;
+}
+static esp_err_t saved_position_save_post(httpd_req_t *req)
+{
+    if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
+    unsigned slot;
+    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose Note 1 or Note 2.");
+    int32_t position;
+    esp_err_t err = motor_control_capture_position(&position);
+    if (err != ESP_OK) {
+        httpd_resp_set_status(req, "409 Conflict");
+        return httpd_resp_sendstr(req, "Calibrate, then wait until the carriage is stopped inside its travel range before saving.");
+    }
+    // The single HTTP task cannot accept another start while this stopped-only write runs.
+    err = saved_position_set(slot, position);
+    if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save this note. Try again; the previous saved position is still shown.");
+    char body[64];
+    snprintf(body, sizeof(body), "{\"slot\":%u,\"position\":%ld}", slot + 1, (long)position);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, body);
+}
+static esp_err_t saved_position_move_post(httpd_req_t *req)
+{
+    if (!motor_request_allowed(req)) return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the instrument control page.");
+    unsigned slot; uint32_t ticket;
+    if (!request_saved_slot(req, &slot)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Choose Note 1 or Note 2.");
+    if (!request_ticket(req, &ticket) || !motor_control_ticket_valid(ticket)) return motor_reply(req, ESP_ERR_INVALID_STATE);
+    int32_t position = saved_position_get(slot);
+    motor_state_t state = motor_control_state();
+    if (position < 0 || !state.calibrated || position > state.max_counts) {
+        httpd_resp_set_status(req, "409 Conflict");
+        return httpd_resp_sendstr(req, "Calibrate travel and save a note inside the current range first.");
+    }
+    return motor_reply(req, motor_control_move(ticket, position));
+}
+
 static esp_err_t motor_state_get(httpd_req_t *req)
 {
     motor_state_t state = motor_control_state();
@@ -642,12 +686,13 @@ static esp_err_t motor_state_get(httpd_req_t *req)
         "{\"running\":%s,\"faulted\":%s,\"busy\":%s,\"direction\":%d,\"cooldown_ms\":%u,"
         "\"encoder_ok\":%s,\"position_counts\":%lld,\"encoder_a\":%d,\"encoder_b\":%d,"
         "\"calibrated\":%s,\"max_counts\":%ld,\"target\":%ld,\"mode\":\"%s\",\"error\":\"%s\","
-        "\"auto_calibration\":%s,\"boot_calibration_ms\":%u}",
+        "\"auto_calibration\":%s,\"boot_calibration_ms\":%u,\"centering\":%s,\"notes\":[%ld,%ld]}",
         state.running ? "true" : "false", state.faulted ? "true" : "false", state.busy ? "true" : "false",
         state.direction, state.cooldown_ms, state.encoder_ok ? "true" : "false", (long long)state.position_counts,
         state.encoder_a, state.encoder_b, state.calibrated ? "true" : "false", (long)state.max_counts,
         (long)state.target, axis_mode_name(state.mode), axis_fault_name(state.axis_fault),
-        atomic_load(&auto_calibration) ? "true" : "false", state.boot_calibration_ms);
+        atomic_load(&auto_calibration) ? "true" : "false", state.boot_calibration_ms,
+        state.centering ? "true" : "false", (long)saved_position_get(0), (long)saved_position_get(1));
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, body);
@@ -668,7 +713,7 @@ static void start_setup_webpage(void)
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 
     config.stack_size = 6144;
-    config.max_uri_handlers = 12;
+    config.max_uri_handlers = 14;
     config.max_req_hdr_len = 2048;
     config.max_open_sockets = 4;
     config.lru_purge_enable = true;
@@ -717,6 +762,8 @@ static void start_setup_webpage(void)
         {.uri = "/calibration/start", .method = HTTP_POST, .handler = calibration_start_post},
         {.uri = "/calibration/disable", .method = HTTP_POST, .handler = calibration_disable_post},
         {.uri = "/position", .method = HTTP_POST, .handler = position_post},
+        {.uri = "/notes/save", .method = HTTP_POST, .handler = saved_position_save_post},
+        {.uri = "/notes/move", .method = HTTP_POST, .handler = saved_position_move_post},
     };
     for (size_t i = 0; i < sizeof(motor_routes) / sizeof(motor_routes[0]); ++i) {
         ESP_ERROR_CHECK(httpd_register_uri_handler(server, &motor_routes[i]));
@@ -854,6 +901,8 @@ void app_main(void)
 
     ESP_ERROR_CHECK(ret);
 
+    esp_err_t notes_status = saved_positions_load();
+    if (notes_status != ESP_OK) ESP_LOGW("notes", "Some saved positions could not be loaded: %s", esp_err_to_name(notes_status));
     load_boot_calibration();
     bool phone_mode = phone_mode_enabled();
     bool requested_setup = !phone_mode && setup_button_requested();

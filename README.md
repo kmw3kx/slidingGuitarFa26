@@ -1,10 +1,13 @@
 # slidingGuitarFa26
 Repo for all of the electronics &amp; code for my Fa26 capstone group 
 
-## Current ESP32 phone controller — December 4, 2026
+## Current ESP32 phone controller — December 5, 2026
 
-The tested [ESP-IDF 1.0.6 project](firmware/esp32_ota/README.md) provides phone motor
-control, encoder feedback, automatic travel calibration and requested positions.
+The [ESP-IDF 1.0.8 project](firmware/esp32_ota/README.md) provides phone motor
+control, encoder feedback, calibration with midpoint return, two saved positions
+and a continuous slower approach to targets. The team reported these features
+working on the instrument; see the [changelog](firmware/esp32_ota/CHANGELOG.md)
+for measured results and remaining validation.
 Start with its [wiring guide](firmware/esp32_ota/WIRING.md),
 [measured checkpoint](firmware/esp32_ota/CHECKPOINT.md), and
 [team handoff](firmware/esp32_ota/TEAM_HANDOFF.md). Earlier sketches below are separate
