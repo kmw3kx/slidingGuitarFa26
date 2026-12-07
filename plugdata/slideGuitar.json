@@ -1,0 +1,21 @@
+{
+	"name": "slideGuitar",
+	"som": "seed",
+	"defines": {
+		"HAS_MIDI": 1
+    },
+	"display": {
+	  },
+	"audio": {
+    "channels": 2
+  },
+	"components": {
+		"led":{
+			"component": "UserLed"
+		},
+		"breath": {
+			"component": "AnalogControl",
+			"pin": 15
+		}
+    }
+}

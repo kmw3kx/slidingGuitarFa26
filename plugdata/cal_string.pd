@@ -1,0 +1,181 @@
+#N canvas 80 60 1180 780 12;
+#X obj 30 20 cnv 15 1120 35 empty empty CAL_STRING_ABSTRACTION_(hvcc_safe) 15 18 0 14 -233017 -66577 0;
+
+#X text 30 70 === INLETS: 1=adc~ | 2=cal_A(c_A) | 3=cal_B(c_B) | 4=live_c ===;
+#X obj 30 100 inlet~;
+#X obj 360 100 inlet;
+#X obj 560 100 inlet;
+#X obj 860 100 inlet;
+
+#X text 30 140 === 1. SILENT CHIRP EXCITER (65Hz -> 600Hz over 350ms, then Mute) ===;
+#X obj 360 145 t b b;
+#X obj 560 145 t b b;
+#X msg 360 185 100 0, 100 350;
+#X msg 470 185 65 0, 600 350;
+#X obj 360 220 line;
+#X obj 470 220 line~;
+#X obj 470 250 osc~;
+#X msg 360 250 1;
+#X msg 405 250 0;
+#X obj 360 280 sel 0 1;
+#X msg 360 310 0;
+#X msg 405 310 0.05;
+#X obj 470 310 *~ 0;
+
+#X text 30 185 === 2. ZERO-CROSSING 8-CYCLE PERIOD STOPWATCH ===;
+#X obj 30 215 hip~ 60;
+#X obj 30 245 lop~ 550;
+#X obj 30 275 lop~ 550;
+#X obj 30 310 >~ 0;
+#X obj 110 310 sig~ 1;
+#X obj 30 340 rzero~;
+#X obj 30 370 >~ 0.5;
+
+#X text 150 370 Divide rising crossings by 8 for 8x sub-sample accuracy:;
+#X obj 30 405 ==~ 0;
+#X obj 110 405 rpole~ 1;
+#X obj 110 435 %~ 8;
+#X obj 110 465 ==~ 0;
+#X obj 190 465 rzero~;
+#X obj 190 495 >~ 0.5;
+
+#X text 30 530 Count audio samples across 8 full string cycles:;
+#X obj 30 560 ==~ 0;
+#X obj 110 560 rpole~ 1;
+#X obj 30 595 samphold~;
+#X obj 30 625 expr~ 48000.0 / max($v1\, 1.0);
+#X obj 30 660 snapshot~;
+
+#X text 360 365 === 3. CAPTURE WINDOW (Wait 375ms after chirp start, sample 60ms) ===;
+#X obj 360 395 delay 375;
+#X obj 360 425 t b b;
+#X obj 430 425 delay 60;
+#X msg 360 460 1;
+#X msg 430 460 0;
+#X obj 360 495 metro 15;
+#X obj 360 530 clip 60 1200;
+
+#X text 620 145 === 4. STORE (c_A, T_A) & (c_B, T_B) -> SOLVE ALPHA & BETA ===;
+#X obj 620 185 t f f;
+#X obj 620 220 float 230;
+#X obj 700 220 float 0.0136;
+#X obj 620 260 t f f;
+#X obj 620 295 float 1950;
+#X obj 700 295 float 0.0045;
+#X obj 620 335 spigot 0;
+#X obj 700 335 spigot 0;
+#X obj 620 370 expr 1.0 / max($f1\, 1.0);
+#X obj 700 370 expr 1.0 / max($f1\, 1.0);
+
+#X obj 620 425 pack 0 0 0 0;
+#X obj 620 460 expr ($f2 - $f4) / max($f3 - $f1\, 1.0);
+#X obj 700 495 expr $f2 + $f5 * $f1;
+#X obj 620 535 float 0.0000053;
+#X obj 760 535 float 0.0148;
+
+#X text 860 145 === 5. LIVE FREQUENCY LOOKUP: f_i(c) = 1 / (alpha - beta * c) ===;
+#X obj 860 220 t b f;
+#X obj 860 265 pack 0 0 0;
+#X obj 860 305 expr 1.0 / max($f2 - $f3 * $f1\, 0.0005);
+#X obj 860 345 clip 55 1500;
+
+#X text 30 715 === OUTLETS: 1=chirp~ | 2=vactrol_gate(0/1) | 3=tracked_f0(Hz) | 4=cal_done_bang ===;
+#X obj 470 745 outlet~;
+#X obj 360 745 outlet;
+#X obj 860 745 outlet;
+#X obj 430 745 outlet;
+
+#X connect 1 0 20 0;
+#X connect 2 0 6 0;
+#X connect 2 1 49 0;
+#X connect 3 0 7 0;
+#X connect 3 1 52 0;
+#X connect 4 0 65 0;
+
+#X connect 6 0 8 0;
+#X connect 6 0 9 0;
+#X connect 6 0 41 0;
+#X connect 6 1 55 1;
+#X connect 7 0 8 0;
+#X connect 7 0 9 0;
+#X connect 7 0 41 0;
+#X connect 7 1 56 1;
+
+#X connect 8 0 10 0;
+#X connect 9 0 11 0;
+#X connect 10 0 15 0;
+#X connect 11 0 12 0;
+#X connect 12 0 18 0;
+#X connect 13 0 15 0;
+#X connect 14 0 15 0;
+#X connect 15 0 16 0;
+#X connect 15 1 17 0;
+#X connect 15 0 71 0;
+#X connect 15 1 71 0;
+#X connect 16 0 18 1;
+#X connect 17 0 18 1;
+#X connect 18 0 70 0;
+
+#X connect 20 0 21 0;
+#X connect 21 0 22 0;
+#X connect 22 0 23 0;
+#X connect 23 0 25 0;
+#X connect 24 0 25 1;
+#X connect 24 0 29 0;
+#X connect 24 0 36 0;
+#X connect 25 0 26 0;
+
+#X connect 26 0 28 0;
+#X connect 28 0 29 1;
+#X connect 29 0 30 0;
+#X connect 30 0 31 0;
+#X connect 31 0 32 0;
+#X connect 24 0 32 1;
+#X connect 32 0 33 0;
+
+#X connect 33 0 35 0;
+#X connect 33 0 37 1;
+#X connect 35 0 36 1;
+#X connect 36 0 37 0;
+#X connect 37 0 38 0;
+#X connect 38 0 39 0;
+
+#X connect 41 0 42 0;
+#X connect 42 0 44 0;
+#X connect 42 1 43 0;
+#X connect 43 0 45 0;
+#X connect 43 0 73 0;
+#X connect 44 0 46 0;
+#X connect 45 0 46 0;
+#X connect 46 0 39 0;
+#X connect 39 0 47 0;
+#X connect 47 0 55 0;
+#X connect 47 0 56 0;
+
+#X connect 49 0 50 0;
+#X connect 49 1 59 0;
+#X connect 50 0 59 0;
+#X connect 55 0 57 0;
+#X connect 57 0 51 0;
+#X connect 51 0 59 1;
+
+#X connect 52 0 53 0;
+#X connect 52 1 59 2;
+#X connect 53 0 59 2;
+#X connect 56 0 58 0;
+#X connect 58 0 54 0;
+#X connect 54 0 59 3;
+
+#X connect 59 0 60 0;
+#X connect 59 0 61 0;
+#X connect 60 0 62 0;
+#X connect 61 0 63 0;
+#X connect 62 0 61 4;
+#X connect 62 0 66 2;
+#X connect 63 0 66 1;
+
+#X connect 65 0 66 0;
+#X connect 65 1 66 0;
+#X connect 66 0 67 0;
+#X connect 67 0 68 0;
+#X connect 68 0 72 0;
