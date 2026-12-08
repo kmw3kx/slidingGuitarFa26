@@ -1,4 +1,4 @@
-#N canvas -13 162 1388 785 12;
+#N canvas 152 162 1388 785 12;
 #X obj 285 123 notein;
 #X floatatom 251 171 5 0 0 0 - - - 0;
 #X floatatom 325 169 5 0 0 0 - - - 0;
@@ -84,6 +84,16 @@
 #X obj 1019 739 pack f 3;
 #X obj 874 558 - 8192;
 #X obj 1078 521 - 8192;
+#X text 18 86 Set number w/ slider \, click button to send;
+#X obj 345 670 pack f 20;
+#X obj 333 512 hsl 162 19 0 127 0 0 empty empty empty -2 -10 0 12 #fcfcfc #000000 #000000 0 1;
+#X floatatom 337 599 5 0 0 0 - - - 0;
+#X obj 330 536 div 1;
+#X obj 330 560 change;
+#X obj 307 643 f;
+#X obj 292 593 bng 19 250 50 0 empty empty empty 0 -10 0 12 #fcfcfc #000000 #000000;
+#X obj 346 719 noteout 5;
+#X text 378 628 fine pitch;
 #X connect 0 0 1 0;
 #X connect 0 1 2 0;
 #X connect 0 2 3 0;
@@ -96,6 +106,7 @@
 #X connect 12 0 20 0;
 #X connect 13 0 6 1;
 #X connect 14 0 22 0;
+#X connect 14 0 18 0;
 #X connect 15 0 36 1;
 #X connect 16 0 24 0;
 #X connect 17 0 9 0;
@@ -150,3 +161,10 @@
 #X connect 79 0 78 0;
 #X connect 82 0 81 0;
 #X connect 84 0 71 0;
+#X connect 86 0 93 0;
+#X connect 87 0 89 0;
+#X connect 88 0 91 1;
+#X connect 89 0 90 0;
+#X connect 90 0 88 0;
+#X connect 91 0 86 0;
+#X connect 92 0 91 0;

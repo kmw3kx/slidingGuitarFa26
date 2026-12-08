@@ -13,8 +13,8 @@
 		"led":{
 			"component": "UserLed"
 		},
-		"breath": {
-			"component": "AnalogControl",
+		"servo": {
+			"component": "Led",
 			"pin": 15
 		}
     }
