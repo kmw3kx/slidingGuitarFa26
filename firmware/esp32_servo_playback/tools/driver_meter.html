@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Driver pulse test</title>
+<style>*{box-sizing:border-box}body{max-width:550px;margin:auto;padding:22px;color:#193444;background:#f5f8fa;font:17px/1.42 system-ui}h1{font-size:28px;margin:8px 0}section{background:white;border:1px solid #cbd8de;border-radius:16px;padding:18px}b{color:#185e57}label{display:block;margin:18px 0}input{width:21px;height:21px;vertical-align:middle}button,select{font:inherit;font-weight:650;width:100%;padding:13px;border-radius:10px;border:0}select{color:inherit;background:#e8eff2}button{background:#21685e;color:white;cursor:pointer}button:disabled{opacity:.4;cursor:default}div{display:flex;gap:10px;margin:12px 0}#stop{background:#a52a2a}#state,#results{white-space:pre-line;font-variant-numeric:tabular-nums}small{color:#506677}</style>
+<small>SLIDEGUITAR · LIVE ESP32</small><h1>Driver pulse test</h1>
+<section><b>100% duty · up to 1 second</b>
+<p id="state">Checking connection…</p>
+<label><input id="clear" type="checkbox" autocomplete="off"> Both motor wires are disconnected and the meter is across MOTOR.</label>
+<select aria-label="Number of pulses" id="times"><option value="1">Single pulse</option><option value="3">Repeat ×3 · 2 s minimum pause</option></select>
+<div><button id="forward" disabled>Forward</button><button id="reverse" disabled>Reverse</button></div>
+<button id="stop">Stop</button><p role="status" id="results">Check the voltage on your meter.</p>
+<small>Any early cutoff cancels remaining pulses. Switching tabs stops the test. Leave the motor disconnected.</small></section>
+<script>
+const $=id=>document.getElementById(id);
+let busy=false,ready=false,epoch=0;
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+function render(){ $('forward').disabled=$('reverse').disabled=busy||!ready||!$('clear').checked;$('times').disabled=busy; }
+async function api(route,post=true){
+ const res=await fetch('/'+route,{method:post?'POST':'GET',headers:{'X-Meter':'unloaded'},keepalive:route==='stop',signal:AbortSignal.timeout(post?6500:3000)});
+ const data=await res.json();if(!res.ok)throw Error(data.error||'Connection error');return data;
+}
+async function refresh(){
+ if(!busy)try{
+  const m=await api('status',false);
+  ready=!m.running&&!m.wait&&!m.active;
+  $('state').textContent=(ready?'Ready':m.running?'Output active':'Waiting')+' · Encoder '+m.count+'\n'+(m.seq?'Last pulse #'+m.seq+' · '+m.ms+' ms':'No pulses since restart');
+ }catch{ready=false;$('state').textContent='Controller unavailable';$('clear').checked=false}
+ render();setTimeout(refresh,900);
+}
+async function stop(){
+ ++epoch;ready=false;$('clear').checked=false;render();$('results').textContent='Stopping…';
+ try{await api('stop');$('results').textContent='Stop sent. No further pulses queued.'}catch{$('results').textContent='Stop unconfirmed. Switch off power.'}
+}
+async function run(dir){
+ if(busy||!ready||!$('clear').checked)return;
+ const e=++epoch,n=Number($('times').value);busy=true;ready=false;render();$('results').textContent='';
+ try{
+  for(let i=1;i<=n;i++){
+   if(epoch!==e||document.hidden||!$('clear').checked)return;
+   $('state').textContent='Watch meter · '+dir+' '+i+' of '+n;
+   const r=await api(dir);if(epoch!==e)return;
+   $('results').textContent+=r.msg+'\n';
+   if(i<n){$('state').textContent='Pause before next pulse';await delay(2200)}
+  }
+ }catch(err){if(epoch===e){$('results').textContent+=err.message+' · sequence cancelled';$('clear').checked=false;await stopQuietly()}}
+ finally{busy=false;ready=false;render()}
+}
+async function stopQuietly(){try{await api('stop')}catch{$('results').textContent+=' · Stop unconfirmed. Switch off power.'}}
+$('forward').onclick=()=>run('forward');$('reverse').onclick=()=>run('reverse');$('stop').onclick=stop;
+$('clear').onchange=()=>busy?stop():render();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&busy)stop()});window.addEventListener('pagehide',()=>{if(busy)stop()});refresh();
+</script></html>

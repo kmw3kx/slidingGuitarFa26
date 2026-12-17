@@ -1,0 +1,9 @@
+tests/.tmp/
+build/
+setup_credentials.h
+__pycache__/
+*.pyc
+sdkconfig
+sdkconfig.old
+managed_components/
+*.log

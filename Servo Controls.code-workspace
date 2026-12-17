@@ -1,0 +1,76 @@
+{
+  "folders": [
+    {
+      "name": "Servo controls — active firmware",
+      "path": "firmware/esp32_servo_playback"
+    }
+  ],
+  "settings": {
+    "window.title": "Servo Controls — ${activeEditorShort}",
+    "workbench.startupEditor": "none",
+    "explorer.sortOrder": "type"
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Servo: preview controls",
+        "type": "process",
+        "command": "C:/Espressif/tools/python/python.exe",
+        "args": [
+          "-u",
+          "tools/preview_ui.py",
+          "--port",
+          "8766"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "isBackground": true,
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated"
+        }
+      },
+      {
+        "label": "Servo: stage firmware",
+        "type": "process",
+        "command": "C:/Espressif/tools/python/python.exe",
+        "args": [
+          "tools/prepare_build.py"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Servo: build firmware (no upload)",
+        "type": "process",
+        "command": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "build_combined.cmd"
+        ],
+        "options": {
+          "cwd": "${env:LOCALAPPDATA}/Temp/slideguitar-servo-playback-1.0.58-dev"
+        },
+        "dependsOn": "Servo: stage firmware",
+        "dependsOrder": "sequence",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        },
+        "problemMatcher": [
+          "$gcc"
+        ],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated"
+        }
+      }
+    ]
+  }
+}

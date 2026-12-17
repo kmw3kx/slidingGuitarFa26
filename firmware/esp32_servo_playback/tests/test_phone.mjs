@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html = fs.readFileSync(new URL('../main/setup_page.html', import.meta.url), 'utf8');
+assert.ok(html.indexOf('id="servo-confirmed"')>html.indexOf('id="excitation-mode"') &&
+          html.indexOf('id="servo-confirmed"')<html.indexOf('id="play-blues"'));
+const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+assert.equal(new Set(ids).size, ids.length, 'all element ids are unique');
+assert.match(html, /aria-labelledby="notes-title"[\s\S]*?<\/section>\s*<section class="card" aria-labelledby="motor-title">/, 'chords immediately precede motor controls');
+assert.ok(html.indexOf('id="enable-motor"') < html.indexOf('id="note-1-go"'), 'enable control precedes chord buttons');
+assert.match(html, /<details class="card" id="tuning-settings">/, 'save controls are outside the main playing area');
+assert.match(html, /\.stop-dock \{ position: fixed;/, 'Stop remains visible while scrolling');
+assert.equal(ids.filter(id=>id==='stop').length,1);
+const flush = async () => { for (let i=0;i<4;i++) await new Promise(r => setImmediate(r)); };
+function page(state) {
+  const elements = Object.fromEntries(ids.map(id => [id, {id, disabled: true, checked: false, value: '', textContent: '', dataset: {}, handlers: {}, classList: {add(){},remove(){},toggle(){}},
+    setAttribute(){},addEventListener(type, fn){this.handlers[type]=fn;},setPointerCapture(){},hasPointerCapture(){return false;},releasePointerCapture(){}}]));
+  elements['blues-bpm'].value='60'; // HTML input default in the simulated DOM.
+  const document = {hidden:false,getElementById(id){assert.ok(elements[id], 'missing element '+id);return elements[id];},addEventListener(){}};
+  const calls=[];const hooks={};const window={addEventListener(type,fn){hooks[type]=fn;}};
+  const fixture = {state,failState:false,failSave:false,failCalibration:false,armWait:null};
+  const response = (text,ok=true)=>({ok,text:async()=>text});
+  const fetch = async (url,options={}) => {
+    calls.push({url,options});
+    if(url==='/version')return response('1.0.17');
+    if(url==='/url')return response('');
+    if(url==='/motor/state'){if(fixture.failState)throw Error('Disconnected');return response(JSON.stringify(state));}
+    if(url==='/motor/arm'){if(fixture.armWait)await fixture.armWait;return response('{"ticket":"1234abcd"}');}
+    if(url==='/motor/hold')return response('OK');
+    if(url==='/motor/stop'){state.running=false;state.busy=false;state.blues_active=false;return response('OK');}
+    if(url==='/motor/recover'){state.faulted=false;state.recoverable=false;state.error='';return response('OK');}
+    if(url==='/calibration/start'){if(fixture.failCalibration)return response('Calibration rejected by test',false);state.busy=true;state.mode='finding_max';return response('OK');}
+    if(url==='/blues/start'){state.blues_active=true;state.busy=true;state.blues_bar=0;return response('OK');}
+    if(url==='/blues/keepalive')return response('OK');
+    if(url==='/notes/save'){
+      if(fixture.failSave)return response('Storage failed',false);
+      const slot=Number(options.headers['X-Note-Slot']);state.notes[slot-1]=state.position_counts;
+      return response(JSON.stringify({slot,position:state.position_counts}));
+    }
+    if(url==='/notes/move'){
+      const slot=Number(options.headers['X-Note-Slot']);
+      state.target=state.notes[slot-1];state.running=true;state.busy=true;
+      return response('OK');
+    }
+    throw Error('Unexpected request '+url);
+  };
+  const context=vm.createContext({document,window,fetch,AbortController,performance,setTimeout:()=>1,clearTimeout(){},setInterval(){}});
+  vm.runInContext(script,context);
+  return {elements,calls,fixture,hooks,document,run:code=>vm.runInContext(code,context),refresh:()=>vm.runInContext('refreshMotorState()',context)};
+}
+const state={running:false,faulted:false,busy:false,cooldown_ms:0,encoder_ok:true,encoder_a:0,encoder_b:0,position_counts:580,calibrated:false,max_counts:2327,target:1163,mode:'ready',error:'',auto_calibration:true,boot_calibration_ms:0,centering:false,notes:[-1,-1,-1,-1],recoverable:false,blues_active:false,blues_bar:0,blues_bpm:60};
+{
+  const jog=page({...state});await flush();
+  const j=jog.elements,speed=j['jog-speed'];
+  assert.equal(speed.value,'35');
+  j['jog-less'].onclick();assert.equal(speed.value,'30');
+  j['jog-more'].onclick();assert.equal(speed.value,'35');
+  speed.value='42';speed.oninput();assert.equal(j['jog-value'].textContent,'42%');
+  assert(!jog.calls.some(c=>c.options.method==='POST'));
+  j['enable-motor'].checked=true;j['enable-motor'].onchange();
+  await jog.run('beginHold(forward,1)');await flush();
+  assert(speed.disabled && j['jog-more'].disabled);
+  speed.value='77';await jog.run('renewHold(held)');
+  const holds=()=>jog.calls.filter(c=>c.url==='/motor/hold').map(c=>c.options.headers['X-Jog-Percent']);
+  assert.deepEqual(holds(),['42','42']);
+  await jog.run("endHold('Release')");await jog.refresh();
+  assert(!speed.disabled);
+  await jog.run('beginHold(reverse,-1)');await flush();
+  assert.deepEqual(holds(),['42','42','77']);
+  await jog.run("endHold('Release')");
+}
+const ui=page(state);await flush();const e=ui.elements;
+assert.equal(e['slide-mode'].value,'musical');
+assert.equal(e['slide-limit'].value,'80');
+e['slide-limit'].value='65';e['slide-limit'].oninput();
+e['slide-mode'].value='fixed';e['slide-mode'].onchange();
+assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0,'loading page never moves or saves');
+assert.ok(e['note-1-go'].disabled && e['note-1-save'].disabled,'uncalibrated notes disabled');
+state.calibrated=true;await ui.refresh();assert.equal(e['note-1-save'].disabled,false);
+assert.equal(e['note-1-go'].disabled,true,'empty note cannot move');
+await e['note-1-save'].onclick();assert.equal(state.notes[0],580);assert.match(e['notes-message'].textContent,/saved at 580/);
+assert.ok(e['note-1-go'].disabled,'saving does not enable motor');
+e['enable-motor'].checked=true;e['enable-motor'].onchange();
+assert.equal(e['note-1-go'].disabled,false);assert.equal(e['note-2-go'].disabled,true);
+await e['note-1-go'].onclick();const move=ui.calls.find(c=>c.url==='/notes/move');
+assert.equal(move.options.headers['X-Note-Slot'],'1');assert.equal(move.options.headers['X-Motor-Ticket'],'1234abcd');
+assert.ok(e['note-1-save'].disabled && e['note-2-go'].disabled,'motion locks note changes');
+state.running=false;state.busy=false;state.position_counts=1740;await ui.refresh();await e['note-2-save'].onclick();
+assert.deepEqual(state.notes,[580,1740,-1,-1]);
+state.mode="finding_max";state.calibrated=false;state.busy=true;state.target=0;await ui.refresh();
+assert.match(e['calibration-message'].textContent,/finding the maximum/);
+state.mode="finding_zero";await ui.refresh();
+assert.ok(e['note-1-go'].disabled && e['note-1-save'].disabled);
+assert.match(e['calibration-message'].textContent,/measuring travel/);
+state.mode='ready';state.calibrated=true;state.busy=false;state.position_counts=0;await ui.refresh();
+assert.match(e['calibration-message'].textContent,/finishes at zero/);
+assert.equal(e['note-1-go'].disabled,false,'chords available immediately after successful calibration');
+state.centering=false;state.busy=false;state.position_counts=500;state.max_counts=850;await ui.refresh();
+assert.ok(e['note-2-go'].disabled);assert.match(e['note-2-position'].textContent,/outside this calibration/);
+assert.equal(state.notes[1],1740,'out-of-range preset is preserved, not silently rescaled');
+await e['note-2-save'].onclick();assert.equal(state.notes[1],500);assert.equal(e['note-2-go'].disabled,false);
+const restored=page(state);await flush();assert.match(restored.elements['note-2-position'].textContent,/500 counts/);
+assert.ok(restored.elements['note-2-go'].disabled,'reloading never automatically arms motor');
+ui.fixture.failSave=true;state.position_counts=600;await e['note-1-save'].onclick();
+assert.equal(state.notes[0],580);assert.match(e['notes-message'].textContent,/Could not save/);ui.fixture.failSave=false;
+let release;ui.fixture.armWait=new Promise(r=>{release=r;});
+const moving=e['note-1-go'].onclick();await flush();const before=ui.calls.filter(c=>c.url==='/notes/move').length;
+await e['note-2-go'].onclick();assert.equal(ui.calls.filter(c=>c.url==='/notes/move').length,before,'second tap cannot queue a move');
+await e['stop'].onclick();release();await moving;
+assert.equal(ui.calls.filter(c=>c.url==='/notes/move').length,before,'Stop cancels delayed arming');
+ui.fixture.armWait=null;e['enable-motor'].checked=true;e['enable-motor'].onchange();await ui.refresh();
+ui.fixture.armWait=new Promise(r=>{release=r;});const hiddenMove=e['note-1-go'].onclick();await flush();
+ui.document.hidden=true;ui.hooks.pagehide();await flush();release();await hiddenMove;
+assert.equal(ui.calls.filter(c=>c.url==='/notes/move').length,before,'page exit cancels delayed arming');
+ui.document.hidden=false;ui.fixture.armWait=null;ui.fixture.failState=true;await ui.refresh();
+assert.ok(e['note-1-go'].disabled && e['note-1-save'].disabled && !e['enable-motor'].checked);
+ui.fixture.failState=false;state.max_counts=2327;state.calibrated=true;await ui.refresh();
+state.position_counts=2000;await e['note-3-save'].onclick();assert.equal(state.notes[2],2000);
+e['enable-motor'].checked=true;e['enable-motor'].onchange();e['blues-bpm'].value='60';
+assert.ok(e['play-blues'].disabled,'existing I/IV/V do not invent a flat-III position');
+assert.match(e['blues-message'].textContent,/Save ♭III/);
+assert.equal(e['note-1-go'].disabled,false,'existing individual chords remain available');
+state.blues_order='121122113213';state.high_i=-1;
+await ui.refresh();
+assert.equal(e['bar-4'].value,'1');
+assert.equal(e['play-blues'].disabled,false,'standard chart does not require a flat third');
+e['bar-4'].value='5';e['bar-4'].onchange();
+assert.match(e['blues-message'].textContent,/Save High I/);
+assert.ok(e['play-blues'].disabled && e['note-5-go'].disabled);
+state.high_i=1992;await ui.refresh();
+assert.ok(!e['play-blues'].disabled && !e['note-5-go'].disabled);
+e['reset-bars'].onclick();assert.equal(e['bar-4'].value,'1');
+e['bar-4'].value='4';e['bar-4'].onchange();
+assert.ok(e['play-blues'].disabled);
+state.blues_order='121422113213';
+state.position_counts=900;await ui.refresh();await e['note-4-save'].onclick();
+assert.deepEqual(state.notes,[580,500,2000,900]);
+assert.equal(e['play-blues'].disabled,false);
+assert.match(e['blues-message'].textContent,/Ready:/,'all saved chords do not show a misleading resave instruction');
+assert.equal(e['note-4-go'].disabled,false);
+await e['note-4-go'].onclick();
+assert.equal(state.target,900);
+assert.equal(ui.calls.filter(c=>c.url==='/notes/move').at(-1).options.headers['X-Note-Slot'],'4');
+assert.equal(ui.calls.filter(c=>c.url==='/motor/arm').at(-1).options.headers['X-Slide'],'65,0,4');
+e['slide-mode'].value='musical';e['slide-mode'].onchange();
+state.running=false;state.busy=false;await ui.refresh();
+// Tempo editing must not let an out-of-range value reach the controller.
+const beforeTempoPosts=ui.calls.filter(c=>c.options.method==='POST').length;
+e['blues-bpm'].value='121';e['blues-bpm'].oninput();
+assert.equal(e['blues-bpm'].value,'120');
+assert.match(e['tempo-message'].textContent,/Maximum 120/);
+await ui.refresh();
+assert.match(e['tempo-message'].textContent,/Maximum 120/,'polling cannot replace the tempo explanation with Playback stopped');
+e['blues-bpm'].value='999';e['blues-bpm'].oninput();
+assert.equal(e['blues-bpm'].value,'120','pasted values also cap at 120');
+e['blues-bpm'].value='6';e['blues-bpm'].oninput();
+assert.equal(e['blues-bpm'].value,'6','allow an incomplete number while typing 60');
+assert.ok(e['play-blues'].disabled,'an incomplete tempo cannot start playback');
+e['blues-bpm'].value='60';e['blues-bpm'].oninput();
+assert.equal(e['play-blues'].disabled,false);
+e['blues-bpm'].value='';e['blues-bpm'].oninput();e['blues-bpm'].onchange();
+assert.equal(e['blues-bpm'].value,'60','empty edit restores the last valid tempo');
+e['blues-bpm'].value='39';e['blues-bpm'].oninput();e['blues-bpm'].onchange();
+assert.equal(e['blues-bpm'].value,'40');
+e['blues-bpm'].value='80.5';e['blues-bpm'].oninput();e['blues-bpm'].onchange();
+assert.equal(e['blues-bpm'].value,'81');
+e['blues-bpm'].value='121';await e['play-blues'].onclick();
+assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,beforeTempoPosts,'invalid Play never sends arm/start/stop requests');
+e['blues-bpm'].value='120';e['blues-bpm'].oninput();
+assert.equal(e['play-blues'].disabled,false,'120 BPM remains playable');
+assert.equal(e['play-blues'].disabled,false);await e['play-blues'].onclick();
+assert.equal(ui.calls.find(c=>c.url==='/blues/start').options.headers['X-Blues-BPM'],'120');
+assert.equal(ui.calls.find(c=>c.url==='/blues/start').options.headers['X-Blues-Chords'],'121422113213');
+assert.ok(e['bar-4'].disabled);
+assert.equal(ui.calls.filter(c=>c.url==='/motor/arm').at(-1).options.headers['X-Slide'],'65,1,0');
+assert.ok(state.blues_active && e['note-3-go'].disabled && e['note-3-save'].disabled);
+state.blues_bar=2;await ui.refresh();assert.match(e['blues-message'].textContent,/Bar 2 of 12.*IV$/);
+state.blues_bar=4;await ui.refresh();assert.match(e['blues-message'].textContent,/Bar 4 of 12.*♭III$/);
+state.blues_bar=12;await ui.refresh();assert.match(e['blues-message'].textContent,/Bar 12 of 12.*V$/);
+state.blues_bar=1;await ui.refresh();assert.match(e['blues-message'].textContent,/Looping.*Bar 1 of 12.*I$/);
+assert.ok(state.blues_active && e['play-blues'].disabled,'wrap stays active without another Play request');
+assert.ok(ui.calls.some(c=>c.url==='/blues/keepalive'));
+await e['stop'].onclick();assert.equal(state.blues_active,false);assert.equal(ui.run('playback'),null);
+e['enable-motor'].checked=true;e['enable-motor'].onchange();await ui.refresh();
+ui.fixture.armWait=new Promise(r=>{release=r;});
+const playing=e['play-blues'].onclick();await flush();
+const started=ui.calls.filter(c=>c.url==='/blues/start').length;
+await e['stop'].onclick();release();await playing;
+assert.equal(ui.calls.filter(c=>c.url==='/blues/start').length,started,'Stop cancels delayed playback start');
+ui.fixture.armWait=null;state.calibrated=false;state.faulted=true;state.recoverable=true;state.busy=false;state.fault_position_valid=true;state.fault_position=1200;state.target=1163;await ui.refresh();
+assert.equal(e['recovery-panel'].hidden,false);
+assert.match(e['fault-detail'].textContent,/Stopped at 1200.*target 1163.*difference 37/);
+assert.match(e['chord-readiness'].textContent,/Clear the motion fault/);
+assert.equal(e['recover'].disabled,false);assert.ok(e['note-1-go'].disabled);
+const movementPosts=ui.calls.filter(c=>/\/arm|\/move|\/start|\/hold/.test(c.url)).length;
+await e['recover'].onclick();assert.equal(state.calibrated,false);assert.equal(state.faulted,false);
+assert.equal(ui.calls.filter(c=>/\/arm|\/move|\/start|\/hold/.test(c.url)).length,movementPosts,'Recovery never sends a movement command');
+assert.ok(!e['enable-motor'].checked && e['note-1-go'].disabled);
+assert.equal(e['recovery-panel'].hidden,true);
+assert.match(e['chord-readiness'].textContent,/Enable controls.*Calibrate travel/);
+assert.match(e['calibration-message'].textContent,/Calibration needed/);
+const beforeEnabling=ui.calls.filter(c=>c.options.method==='POST').length;
+e['enable-motor'].checked=true;e['enable-motor'].onchange();
+assert.equal(e['calibrate'].disabled,false,'recovery leads to an available calibration action');
+assert.equal(e['note-1-go'].disabled,true,'clearing fault does not pretend calibration succeeded');
+assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,beforeEnabling,'enabling controls never starts movement');
+// A measured positioning miss retains calibration and needs no full-travel reset.
+state.calibrated=true;state.faulted=true;state.recoverable=true;state.position_counts=1160;
+state.fault_position=1160;state.target=1201;state.error='Stopped more than 30 counts from target.';
+await ui.refresh();
+assert.match(e['chord-readiness'].textContent,/Clear the positioning error/);
+assert.match(e['recovery-hint'].textContent,/Calibration and saved chords are kept/);
+assert.match(e['calibration-message'].textContent,/Calibration is still valid/);
+const beforeClear=ui.calls.filter(c=>/\/arm|\/move|\/start|\/hold/.test(c.url)).length;
+const savedNotes=[...state.notes];
+await e['recover'].onclick();
+assert.equal(state.calibrated,true);assert.equal(state.faulted,false);assert.deepEqual(state.notes,savedNotes);
+assert.ok(!e['enable-motor'].checked && e['note-1-go'].disabled);
+assert.equal(ui.calls.filter(c=>/\/arm|\/move|\/start|\/hold/.test(c.url)).length,beforeClear,'clearing a miss never retries automatically');
+e['enable-motor'].checked=true;e['enable-motor'].onchange();
+assert.equal(e['note-1-go'].disabled,false,'retry enabled without recalibration');
+assert.equal(e['play-blues'].disabled,false,'blues may be explicitly restarted without recalibration');
+await e['note-1-go'].onclick();assert.equal(state.target,state.notes[0]);
+state.running=false;state.busy=false;state.position_counts=-17;await ui.refresh();
+assert.equal(e['note-1-save'].disabled,false);assert.match(e['note-1-save'].textContent,/save endpoint 0/);
+state.position_counts=-100;await ui.refresh();assert.ok(e['note-1-save'].disabled);
+console.log('Phone: save/replace, range guards, reload, endpoint calibration, recovery instructions, errors and cancellation checks passed.');
+
+// Calibration rejection stays visible across periodic state refresh, then clears on a retry.
+const calibration=page({...state,calibrated:false,running:false,busy:false,faulted:false,midi_enabled:false,cooldown_ms:0,encoder_ok:true});await flush();
+calibration.elements['enable-motor'].checked=true;calibration.elements['enable-motor'].onchange();calibration.fixture.failCalibration=true;
+await calibration.elements.calibrate.onclick();await calibration.refresh();assert.match(calibration.elements['calibration-message'].textContent,/Calibration rejected by test/);
+calibration.elements['cal-speed'].value='55';calibration.elements['cal-speed'].oninput();
+calibration.fixture.failCalibration=false;await calibration.elements.calibrate.onclick();
+assert.equal(calibration.calls.filter(c=>c.url==='/calibration/start').at(-1).options.headers['X-Calibration-Percent'],'55');
+assert(!calibration.elements['calibration-message'].textContent.includes('rejected'));
+console.log('Calibration errors remain visible until retry; successful retry clears the old message.');
+
+// Automatic correction is busy; a residual warning never behaves like a hard fault.
+const correctionState={...state,calibrated:true,faulted:false,recoverable:false,error:'',running:true,busy:true,mode:'adjusting_position',position_counts:1040,target:1072,position_warning:false,correction_attempts:1};
+const correction=page(correctionState);await flush();
+assert.match(correction.elements['motor-state'].textContent,/Adjusting position automatically/);
+assert.equal(correction.elements['recovery-panel'].hidden,true);
+const warningPosts=correction.calls.filter(c=>c.options.method==='POST').length;
+Object.assign(correctionState,{running:false,busy:false,mode:'ready',position_warning:true,correction_attempts:4});await correction.refresh();
+assert.match(correction.elements['motor-state'].textContent,/32 counts remaining/);
+assert.match(correction.elements['position-message'].textContent,/Calibration is kept/);
+assert.equal(correction.elements['recovery-panel'].hidden,true);
+correction.elements['enable-motor'].checked=true;correction.elements['enable-motor'].onchange();
+assert.equal(correction.elements['note-1-go'].disabled,false);
+assert.equal(correction.calls.filter(c=>c.options.method==='POST').length,warningPosts,'warning display never stops or retries motion');
+console.log('Automatic correction and residual warnings preserve calibration and usable controls.');

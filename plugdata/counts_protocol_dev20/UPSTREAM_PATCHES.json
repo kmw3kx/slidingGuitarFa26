@@ -1,0 +1,15 @@
+{
+  "source_commit": "8b01dfaa77ee7ffdd1935d710f026bb795984f4f",
+  "wire_coordinate": "encoder_counts",
+  "computer_original": {
+    "path": "plugdata/MidiDebug.pd",
+    "blob_sha": "53086cc066664bbbee3c88760b5930b7e7e89931"
+  },
+  "daisy_original": {
+    "path": "plugdata/NotchedPassthru.pd",
+    "blob_sha": "ca1f5f83b2b2ae8f3379b5116fa692e49e69b8a6"
+  },
+  "originals_modified": false,
+  "full_esp32_build_verified": false,
+  "hardware_verified": false
+}

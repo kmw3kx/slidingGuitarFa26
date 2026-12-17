@@ -1,0 +1,23 @@
+{
+  "source_version": "1.0.17",
+  "new_version": "1.0.21",
+  "user_observation": "17 seems good",
+  "copied_from": "local active ESP-IDF project",
+  "sha256_before_midi_integration": {
+    "axis_control.c": "68b0938a86f0598041629c6867581ffc45f2585eeb8b830894643a2805a83a6a",
+    "axis_control.h": "47697d79c755afd59009118f91f60687cd689651e3628c330c3b6e043deccd8f",
+    "motor_control.c": "a00aea325899633f7e3e3dadf57246920bd42ee5c8a0b99c98eeb74f714f12c4",
+    "motor_control.h": "f2d30bec30641a0215cb38d707dfce353e35039adc65a82ba135904a4edcd2fe",
+    "encoder.c": "3b3de1893e1213da9c6d3a0f6878a66df367183ac491dd5a5fdf8455afa61b49",
+    "encoder.h": "c8e4a32cae071a980d53b52a6f2c547af8e275cba0ff838dd9a612db53b9cddf",
+    "saved_positions.c": "bbec393f56bb60ddfaca6b5baa79823b5df846c7cb006bd0737013286316c410",
+    "saved_positions.h": "675240336008dde26de7c84a8f98617922d864ae163bf812fbd378b4b21fe5d5",
+    "station_example_main.c": "1a0a4bcf46d613974480f5a1f811f3d289f9ef6be736db4ad84b0a449828f207",
+    "setup_page.html": "9e204b4a17882ab31297a6350096accc36b979c74d7d2fd493c10a67be6d10b9",
+    "ota_ca.pem": "82d8e678ba3e22185e04df9e1589ea483242a40c12953b8bec9cb795d7ede22d",
+    "Kconfig.projbuild": "62066c60ddaa6b6ca18c89466e1cd86e7d8fa9adb090fcbd3650743d25f59a05",
+    "idf_component.yml": "4ee8ed8d4b3b622064ce2b9b395b33917eefe3b485dc36d235ba72ec8bb2ac27",
+    "CMakeLists.txt": "c0942242e268a876f16f860a3c2a569d0f02c1f2dcab6069a6501637c5110adf"
+  },
+  "midi_source": "Finished esp32_midi_counts 1.0.20 and plugdata/counts_protocol_dev20; combined ownership/UI retained."
+}

@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SlideGuitar · Setup</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { font: 16px/1.45 system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px 14px 96px; color: #172b37; background: #f4f7f8; }
+h1 { font-size: 1.6rem; margin: 0 0 6px; }
+h2 { font-size: 1.15rem; margin: 0 0 8px; }
+h3 { font-size: 1rem; margin: 12px 0 4px; }
+p { margin: 8px 0; }
+.card { background: #fff; border: 1px solid #cbd6dc; border-radius: 14px; padding: 14px; margin: 12px 0; }
+.hint { color: #455b68; font-size: .9rem; }
+button, input, select { width: 100%; padding: 12px; font: inherit; border-radius: 8px; margin-top: 8px; }
+button { border: 0; background: #116b60; color: #fff; font-weight: 650; cursor: pointer; min-height: 48px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #b45100; outline-offset: 3px; }
+input, select { border: 1px solid #82949f; background: #fff; color: inherit; min-width: 0; }
+summary { cursor: pointer; font-weight: 650; padding: 6px 0; min-height: 44px; }
+.status { padding: 10px; border-radius: 8px; background: #eef3f6; overflow-wrap: anywhere; }
+.status[data-state="success"] { background: #e2f4ea; color: #145332; }
+.status[data-state="error"], #fault-detail { background: #fff0ec; color: #8c2f18; }
+#settings { margin-top: 12px; }
+.beat-row { display:flex; gap:10px; margin:12px 0; }
+.beat-row span { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:#e8eff1; font-weight:700; }
+.beat-row span[data-active="true"] { background:#116b60; color:white; }
+#chord-cue { font-size:1.4rem; font-weight:700; }
+.position { font-size: 1.5rem; font-weight: 700; margin: 4px 0; }
+.position small { font-size: .9rem; font-weight: 400; }
+.hold-button { touch-action: none; user-select: none; -webkit-user-select: none; }
+.hold-button.holding { background: #904100; }
+.jog-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.notes-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.notes-grid button { font-size: 1.5rem; margin: 0; min-height: 54px; }
+.secondary { background: #e8eff1; color: #244752; }
+.saved-chord { padding-bottom: 12px; border-bottom: 1px solid #dbe3e6; }
+.saved-chord h3 span { display: block; font-weight: 400; }
+.arm { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 8px 0; }
+.arm input { width: 24px; min-width: 24px; height: 24px; margin: 0; }
+.stop-dock { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 600px; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); background: #f4f7f8; border-top: 1px solid #cbd6dc; z-index: 2; }
+#stop { background: #a62424; margin: 0; }
+
+.app-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 18px}.app-header h1{font-size:1.5rem;margin:0}.app-header .hint{margin:2px 0 0}.firmware-label{font-size:.78rem;color:#61717b;text-align:right;max-width:45%}.view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#dfe8e9;padding:5px;border-radius:12px;margin-bottom:18px}.view-tabs button{margin:0;background:transparent;color:#455b68}.view-tabs button[aria-selected="true"]{background:white;color:#116b60;box-shadow:0 1px 4px #20323b1c}.section-heading{display:flex;align-items:start;justify-content:space-between;gap:8px}.section-heading .hint{margin:0}.device-tag{font-size:.75rem;padding:4px 8px;background:#e8eff1;border-radius:20px;white-space:nowrap}.servo-intro .arm{font-weight:650;margin-top:16px}.step-number{display:inline-grid;place-items:center;background:#e0eeea;color:#116b60;font-size:.85rem;border-radius:50%;width:25px;height:25px;margin-right:6px}.angle-heading{display:flex;align-items:center;justify-content:space-between;margin-top:18px}.angle-heading>label{font-weight:650}.angle-heading>div{display:flex;align-items:center;gap:4px;font-size:1.6rem}.angle-heading input{width:92px;text-align:center;font-size:1.4rem;padding:7px;margin:0}.range-labels{display:flex;justify-content:space-between;color:#61717b;font-size:.85rem}input[type="range"]{padding:0;min-height:32px;accent-color:#116b60;border:0}.angle-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.angle-steps button{padding:10px 3px;white-space:nowrap}.sweep-edges{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}.sweep-edges>div{background:#f0f5f4;border-radius:10px;padding:12px}.eyebrow{display:block;color:#546b68;font-size:.8rem;font-weight:650;text-transform:uppercase;letter-spacing:.06em}.sweep-edges input{font-size:1.6rem;font-weight:650;margin:6px 0;width:100%;box-sizing:border-box}.sweep-edges output{display:block;font-size:1.6rem;font-weight:650;margin:3px 0}.sweep-edges button{font-size:.9rem;padding:10px 5px}.text-button{background:transparent;color:#116b60;font-weight:550;padding:8px}.arc-summary{font-size:1.5rem;font-weight:650;color:#116b60;margin:14px 0}.strum-actions{display:grid;grid-template-columns:1fr 1.15fr;gap:8px;margin-top:8px}.more-tests{border-top:1px solid #dbe3e6;padding-top:8px;margin-top:16px}.advanced-servo>summary{font-weight:550}.connection-details{font-size:.85rem;color:#61717b;margin:18px 2px}.connection-details summary{font-weight:500}.card{padding:18px}.hint{font-size:.88rem}button:disabled{opacity:.48}
+
+#control-surface{border:0;margin:0;padding:0;min-width:0}.shared-session{padding:14px 18px}.shared-session strong{font-size:.9rem}.shared-session button{min-height:40px;padding:8px}.shared-session output{display:block;letter-spacing:.15em}
+.pick-step{border:1px solid #d3dfe1;border-radius:10px;margin:12px 0;padding:10px;min-width:0}.pick-step[aria-current="step"]{border:3px solid #116b60;background:#edf7f2}.pick-strings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.pick-strings label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;border-radius:6px;background:#e8eff1}.pick-strings input{width:20px;height:20px;margin:0}.pick-step .hint{margin:0}
+.bar-editor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+.bar-editor label{font-size:14px;margin:0}
+.bar-editor select{padding:7px 1px;font-weight:700;min-width:0}
+.bar-editor select[data-current="true"]{outline:3px solid #287363}
+</style>
+<script src="/access.js"></script>
+</head>
+<body>
+<header class="app-header"><div><h1>SlideGuitar</h1><p class="hint">Set up. Test. Play.</p></div><div class="firmware-label">Firmware <span id="version">Reading…</span></div></header>
+<nav class="view-tabs" role="tablist" aria-label="Instrument controls"><button id="servo-tab" type="button" role="tab" aria-selected="true" aria-controls="servo-view">Servo testing</button><button id="slider-tab" type="button" role="tab" aria-selected="false" aria-controls="slider-view">Slider controls</button></nav>
+<p id="access-status" class="hint" role="status">Connecting to the ESP32…</p>
+<fieldset id="control-surface" disabled>
+<section id="servo-view" role="tabpanel" aria-labelledby="servo-tab">
+<section class="card servo-intro" aria-labelledby="tuning-title">
+<div class="section-heading"><div><h2 id="tuning-title">Servo testing</h2><p class="hint">One servo per string</p></div><span id="servo-channel-label" class="device-tag">Channel 0</span></div>
+<label for="servo-test-mode">Test</label><select id="servo-test-mode"><option value="single">Individual servo</option><option value="pair">Two servos together</option><option value="music">Play with backing track</option></select>
+<div id="single-selection"><label for="servo-select">Servo</label>
+<select id="servo-select"><option value="0">Servo 1 · channel 0</option><option value="1">Servo 2 · channel 1</option><option value="2">Servo 3 · channel 2</option><option value="3">Servo 4 · channel 3</option><option value="4">Servo 5 · channel 4</option><option value="5">Servo 6 · channel 5</option></select>
+<p class="hint">Save your arc before switching. Selecting a servo stops motion.</p></div>
+<label id="tune-enable-label" class="arm"><input id="tune-enable" type="checkbox">Enable servo controls</label>
+<p id="tune-status" class="status" role="status">Connecting…</p>
+<p id="tune-command" class="hint">Output off.</p>
+<button id="tune-reconnect" type="button" class="secondary" hidden>Retry servo connection</button>
+</section>
+<section id="music-panel" class="card" hidden>
+<h2>Play with backing track</h2>
+<p class="hint">Choose a stroke every four beats or every two beats. Each return is another pluck. Rail stays stopped.</p>
+<div id="standalone-pattern"><div id="pattern-editor">
+<label for="music-pattern">Strumming pattern</label><select id="music-pattern"><option value="0">All selected together</option><option value="1">Alternate 1–3–5 / 2–4–6</option><option value="2">Strum strings in order</option><option value="3">Eight-step picking</option></select>
+<div id="music-picking-controls" hidden>
+<p class="hint">One bar: 1 &amp; 2 &amp; 3 &amp; 4 &amp;. String 6 is lowest; 1 is highest. Choose strings on each step; choose none for a rest. Stop playback to edit.</p>
+<button id="music-pick-preset" type="button" class="secondary">Use alternating-bass pattern</button>
+<p class="hint">Accent commands a faster sweep (75% of normal time, at least 100 ms). Listen with strings installed to judge the attack.</p>
+<fieldset id="music-pick-step-0" class="pick-step"><legend>Step 1 · 1</legend><div class="pick-strings"><label><input id="music-pick-0-5" type="checkbox" checked aria-label="Step 1, string 6">6</label><label><input id="music-pick-0-4" type="checkbox" aria-label="Step 1, string 5">5</label><label><input id="music-pick-0-3" type="checkbox" aria-label="Step 1, string 4">4</label><label><input id="music-pick-0-2" type="checkbox" aria-label="Step 1, string 3">3</label><label><input id="music-pick-0-1" type="checkbox" aria-label="Step 1, string 2">2</label><label><input id="music-pick-0-0" type="checkbox" aria-label="Step 1, string 1">1</label></div><label class="arm"><input id="music-accent-0" type="checkbox" checked>Accent</label><p id="music-pick-summary-0" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-1" class="pick-step"><legend>Step 2 · &</legend><div class="pick-strings"><label><input id="music-pick-1-5" type="checkbox" aria-label="Step 2, string 6">6</label><label><input id="music-pick-1-4" type="checkbox" aria-label="Step 2, string 5">5</label><label><input id="music-pick-1-3" type="checkbox" aria-label="Step 2, string 4">4</label><label><input id="music-pick-1-2" type="checkbox" checked aria-label="Step 2, string 3">3</label><label><input id="music-pick-1-1" type="checkbox" aria-label="Step 2, string 2">2</label><label><input id="music-pick-1-0" type="checkbox" aria-label="Step 2, string 1">1</label></div><label class="arm"><input id="music-accent-1" type="checkbox">Accent</label><p id="music-pick-summary-1" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-2" class="pick-step"><legend>Step 3 · 2</legend><div class="pick-strings"><label><input id="music-pick-2-5" type="checkbox" aria-label="Step 3, string 6">6</label><label><input id="music-pick-2-4" type="checkbox" checked aria-label="Step 3, string 5">5</label><label><input id="music-pick-2-3" type="checkbox" aria-label="Step 3, string 4">4</label><label><input id="music-pick-2-2" type="checkbox" aria-label="Step 3, string 3">3</label><label><input id="music-pick-2-1" type="checkbox" aria-label="Step 3, string 2">2</label><label><input id="music-pick-2-0" type="checkbox" aria-label="Step 3, string 1">1</label></div><label class="arm"><input id="music-accent-2" type="checkbox">Accent</label><p id="music-pick-summary-2" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-3" class="pick-step"><legend>Step 4 · &</legend><div class="pick-strings"><label><input id="music-pick-3-5" type="checkbox" aria-label="Step 4, string 6">6</label><label><input id="music-pick-3-4" type="checkbox" aria-label="Step 4, string 5">5</label><label><input id="music-pick-3-3" type="checkbox" aria-label="Step 4, string 4">4</label><label><input id="music-pick-3-2" type="checkbox" aria-label="Step 4, string 3">3</label><label><input id="music-pick-3-1" type="checkbox" checked aria-label="Step 4, string 2">2</label><label><input id="music-pick-3-0" type="checkbox" aria-label="Step 4, string 1">1</label></div><label class="arm"><input id="music-accent-3" type="checkbox">Accent</label><p id="music-pick-summary-3" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-4" class="pick-step"><legend>Step 5 · 3</legend><div class="pick-strings"><label><input id="music-pick-4-5" type="checkbox" checked aria-label="Step 5, string 6">6</label><label><input id="music-pick-4-4" type="checkbox" aria-label="Step 5, string 5">5</label><label><input id="music-pick-4-3" type="checkbox" aria-label="Step 5, string 4">4</label><label><input id="music-pick-4-2" type="checkbox" aria-label="Step 5, string 3">3</label><label><input id="music-pick-4-1" type="checkbox" aria-label="Step 5, string 2">2</label><label><input id="music-pick-4-0" type="checkbox" aria-label="Step 5, string 1">1</label></div><label class="arm"><input id="music-accent-4" type="checkbox" checked>Accent</label><p id="music-pick-summary-4" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-5" class="pick-step"><legend>Step 6 · &</legend><div class="pick-strings"><label><input id="music-pick-5-5" type="checkbox" aria-label="Step 6, string 6">6</label><label><input id="music-pick-5-4" type="checkbox" aria-label="Step 6, string 5">5</label><label><input id="music-pick-5-3" type="checkbox" aria-label="Step 6, string 4">4</label><label><input id="music-pick-5-2" type="checkbox" checked aria-label="Step 6, string 3">3</label><label><input id="music-pick-5-1" type="checkbox" aria-label="Step 6, string 2">2</label><label><input id="music-pick-5-0" type="checkbox" aria-label="Step 6, string 1">1</label></div><label class="arm"><input id="music-accent-5" type="checkbox">Accent</label><p id="music-pick-summary-5" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-6" class="pick-step"><legend>Step 7 · 4</legend><div class="pick-strings"><label><input id="music-pick-6-5" type="checkbox" aria-label="Step 7, string 6">6</label><label><input id="music-pick-6-4" type="checkbox" checked aria-label="Step 7, string 5">5</label><label><input id="music-pick-6-3" type="checkbox" aria-label="Step 7, string 4">4</label><label><input id="music-pick-6-2" type="checkbox" aria-label="Step 7, string 3">3</label><label><input id="music-pick-6-1" type="checkbox" aria-label="Step 7, string 2">2</label><label><input id="music-pick-6-0" type="checkbox" aria-label="Step 7, string 1">1</label></div><label class="arm"><input id="music-accent-6" type="checkbox">Accent</label><p id="music-pick-summary-6" class="hint"></p></fieldset>
+<fieldset id="music-pick-step-7" class="pick-step"><legend>Step 8 · &</legend><div class="pick-strings"><label><input id="music-pick-7-5" type="checkbox" aria-label="Step 8, string 6">6</label><label><input id="music-pick-7-4" type="checkbox" aria-label="Step 8, string 5">5</label><label><input id="music-pick-7-3" type="checkbox" aria-label="Step 8, string 4">4</label><label><input id="music-pick-7-2" type="checkbox" aria-label="Step 8, string 3">3</label><label><input id="music-pick-7-1" type="checkbox" aria-label="Step 8, string 2">2</label><label><input id="music-pick-7-0" type="checkbox" checked aria-label="Step 8, string 1">1</label></div><label class="arm"><input id="music-accent-7" type="checkbox">Accent</label><p id="music-pick-summary-7" class="hint"></p></fieldset>
+</div>
+<div id="music-delay-controls" hidden>
+<label for="music-order">String order</label>
+<select id="music-order"><option value="0">Repeat 1 → 6 (high to low)</option><option value="1">Repeat 6 → 1 (low to high)</option><option value="2">Alternate 1 → 6 / 6 → 1</option></select>
+<p class="hint">Each arm reverses on its next pluck in every mode. Stop playback to change string order. Large live timing changes may take a few strums so each arm can finish its sweep.</p>
+<label for="music-delay">Delay between strings: <output id="music-delay-value" for="music-delay">30 ms</output></label>
+<input id="music-delay" type="range" min="0" max="80" step="5" value="30">
+<p id="music-delay-hint" class="hint">150 ms from the first servo to the last. Changes apply on the next available strum.</p>
+<label for="music-alignment">Beat alignment: <output id="music-alignment-value" for="music-alignment">First string on beat</output></label>
+<input id="music-alignment" type="range" min="0" max="100" step="5" value="0">
+<div style="display:flex;justify-content:space-between;gap:16px" class="hint"><span>First string<br>on beat</span><span style="text-align:right">Last string<br>on beat</span></div>
+<p id="music-alignment-hint" class="hint">Shift the whole strum earlier. Changes apply on the next available strum.</p>
+</div>
+<p id="music-pattern-hint" class="hint">Selected servos strum together on each turn.</p>
+<div id="music-servo-list">
+<button type="button" id="music-all" class="secondary">Select all six</button>
+<label class="arm"><input id="music-servo-0" type="checkbox" checked>Servo 1</label><p id="music-arc-0" class="hint"></p>
+<label class="arm"><input id="music-servo-1" type="checkbox" checked>Servo 2</label><p id="music-arc-1" class="hint"></p>
+<label class="arm"><input id="music-servo-2" type="checkbox">Servo 3</label><p id="music-arc-2" class="hint"></p>
+<label class="arm"><input id="music-servo-3" type="checkbox">Servo 4 · channel 3</label><p id="music-arc-3" class="hint"></p>
+<label class="arm"><input id="music-servo-4" type="checkbox">Servo 5 · channel 4</label><p id="music-arc-4" class="hint"></p>
+<label class="arm"><input id="music-servo-5" type="checkbox">Servo 6 · channel 5</label><p id="music-arc-5" class="hint"></p>
+</div>
+<div id="standalone-tempo"><label for="music-bpm">Tempo (BPM)</label><input id="music-bpm" type="number" min="40" max="120" step="1" value="120"></div>
+<div id="music-frequency-controls"><label for="music-beats">Strum frequency</label><select id="music-beats"><option value="2">Every 2 beats</option><option value="4">Every 4 beats</option></select></div>
+<p id="music-pick-speed-hint" class="hint" hidden></p>
+<label for="music-duration">Sweep time: <output id="music-duration-value" for="music-duration">250 ms</output></label>
+<input id="music-duration" type="range" min="100" max="500" step="10" value="250">
+<p class="hint">Faster ← → Slower. Time for each arm to cross its arc. Changes apply on the next strum.</p>
+<label for="music-offset">Sweep timing offset (ms)</label><input id="music-offset" type="number" min="-500" max="500" step="10" value="0">
+<p class="hint">Negative starts earlier; positive starts later. If the pluck sounds late, try −50 ms. Stop before changing timing.</p>
+</div></div>
+<label for="music-sound">Backing sound</label><select id="music-sound"><option value="drums">Shuffle drums</option><option value="click">Metronome</option><option value="off">Visual beats only</option></select>
+<label for="music-volume">Backing volume</label><input id="music-volume" type="range" min="0" max="100" value="35">
+<label class="arm"><input id="music-enable" type="checkbox">Strings and arms are clear — enable playback</label>
+<button id="music-play" type="button" disabled>Play with count-in</button>
+<button id="music-stop" type="button" class="secondary">Stop playback</button>
+<p id="music-status" class="status" role="status">Reading saved arcs…</p><p id="music-cue" class="arc-summary" aria-live="off"></p><p id="music-audio-status" class="hint"></p>
+<p class="hint">The arms move to Start before the count-in; that move can pluck. Returns are also plucks. Keep this page open and your screen awake.</p>
+</section>
+<section id="pair-test" class="card" hidden>
+<h2>Two-servo test</h2><p class="hint">Choose two servos. This uses each servo’s saved arc.</p>
+<label class="arm"><input id="pair-servo-0" type="checkbox" checked>Servo 1 · channel 0</label><p id="pair-arc-0" class="hint"></p>
+<label class="arm"><input id="pair-servo-1" type="checkbox" checked>Servo 2 · channel 1</label><p id="pair-arc-1" class="hint"></p>
+<label class="arm"><input id="pair-servo-2" type="checkbox">Servo 3 · channel 2</label><p id="pair-arc-2" class="hint"></p>
+<label class="arm"><input id="pair-servo-3" type="checkbox">Servo 4 · channel 3</label><p id="pair-arc-3" class="hint"></p>
+<label class="arm"><input id="pair-servo-4" type="checkbox">Servo 5 · channel 4</label><p id="pair-arc-4" class="hint"></p>
+<label class="arm"><input id="pair-servo-5" type="checkbox">Servo 6 · channel 5</label><p id="pair-arc-5" class="hint"></p>
+<label for="pair-duration">Shared sweep time</label><select id="pair-duration"><option value="250">0.25 seconds</option><option value="500">0.5 seconds</option><option value="100">0.1 seconds</option></select>
+<p id="pair-status" class="status" role="status">Reading saved arcs…</p>
+<button id="pair-prepare" type="button">Prepare both at Start</button><button id="pair-once" type="button">Sweep both once</button>
+<button id="pair-continuous" type="button">Strum both continuously</button>
+<p class="hint">Sweeps ease into and out of each end. Continuous strokes alternate direction, with a 0.25-second pause at each end. Each return is another pluck. Stop ends both servos.</p>
+<hr>
+<h3>Move to a chord, then strum</h3>
+<label for="pair-chord">Saved chord</label>
+<select id="pair-chord"><option value="1">I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option></select>
+<label class="arm"><input id="pair-rail-enable" type="checkbox">Rail and strings are clear — enable chord movement</label>
+<button id="pair-chord-once" type="button">Move to chord &amp; strum once</button>
+<p id="pair-chord-status" class="status" role="status">Checking rail calibration…</p>
+<p class="hint">Moves the rail first, waits for it to settle, prepares both arms, then sweeps once. Uses the selected pair and shared sweep time above. Stop cancels the whole sequence.</p>
+<p class="hint">Preparation can also pluck the strings. Both sweep commands share a start time; actual string contact depends on each arm’s mounting.</p>
+</section>
+<div id="solo-controls">
+<section class="card" aria-labelledby="strum-test-title">
+<h2 id="strum-test-title">Sweep arc</h2>
+<p class="hint">Choose the two ends of the arc. Editing values does not move the arm.</p>
+<div class="sweep-edges">
+<div><label for="arc-start" class="eyebrow">Start (°)</label><input id="arc-start" type="number" min="0" max="180" step="1" value="80" inputmode="decimal"></div>
+<div><label for="arc-end" class="eyebrow">End (°)</label><input id="arc-end" type="number" min="0" max="180" step="1" value="100" inputmode="decimal"></div>
+</div>
+<p id="strum-arc" class="arc-summary">Enter a start and end angle.</p>
+<p id="tune-validation" class="hint" role="status"></p>
+<p id="angle-travel-hint" class="hint"></p>
+<label for="simple-sweep">Sweep time</label><select id="simple-sweep"><option value="250">0.25 seconds</option><option value="500">0.5 seconds</option><option value="100">0.1 seconds</option><option value="direct">Servo's own speed</option><option value="custom" disabled>Custom timing</option></select>
+<button id="tune-once" type="button">Sweep once</button>
+<p class="hint">First moves to Start, then sweeps to End. Moving to Start can also touch the string.</p>
+<p id="tune-prepare-reason" class="hint" role="status"></p>
+<div class="strum-actions"><button id="tune-save" type="button" class="secondary">Save arc</button><button id="swap-sweep" type="button" class="secondary">Swap start and end</button></div>
+<p id="tune-saved" class="hint" role="status">Reading saved arc…</p>
+<div class="jog-row"><button id="tune-recall" type="button" class="text-button">Restore saved</button><button id="tune-undo" type="button" class="text-button">Undo edit</button></div>
+<details class="more-tests"><summary>Repeat and timing options</summary>
+<button id="tune-continuous" type="button">Strum continuously</button>
+<p class="hint">Repeated strokes alternate direction. Each return through the string is another pluck.</p>
+<label for="tune-repeats">Number of strokes</label><input id="tune-repeats" type="number" min="1" max="20" value="5">
+<button id="tune-repeat" type="button">Strum × 5</button>
+<label for="tune-profile">Movement style</label><select id="tune-profile"><option value="0">Direct move</option><option value="1">Even sweep</option><option value="2">Ease in and out</option></select>
+<label for="tune-duration">Sweep time (ms)</label><input id="tune-duration" type="number" min="20" max="2000" value="250">
+<label for="tune-dwell">Hold at the end (ms)</label><input id="tune-dwell" type="number" min="100" max="2000" value="250">
+<label for="tune-pause">Extra pause between strokes (ms)</label><input id="tune-pause" type="number" min="0" max="5000" value="500">
+</details>
+</section>
+<details class="card calibration-card" id="servo-calibration">
+<summary>Position the arm / teach endpoints</summary>
+<div class="angle-heading"><label for="servo-angle">Target angle</label><div><input id="servo-angle" type="number" min="0" max="180" step="0.1" value="90" inputmode="decimal" aria-describedby="angle-hint"><span aria-hidden="true">°</span></div></div>
+<input id="servo-angle-slider" type="range" min="0" max="180" step="0.1" value="90" aria-label="Choose arm angle">
+<div class="range-labels"><span id="servo-angle-min">0°</span><span id="servo-angle-max">180°</span></div>
+<button id="tune-move" type="button">Move to angle and hold</button>
+<div class="angle-steps" role="group" aria-label="Nudge arm angle"><button id="angle-minus15" type="button" class="secondary">−15°</button><button id="angle-minus5" type="button" class="secondary">−5°</button><button id="angle-plus5" type="button" class="secondary">+5°</button><button id="angle-plus15" type="button" class="secondary">+15°</button></div>
+<p id="angle-hint" class="hint">Angles are requested positions; there is no position measurement returned to this page.</p>
+<div class="sweep-edges">
+<div><span class="eyebrow">Start</span><output id="start-angle">Not set</output><button id="teach-low-a" type="button" class="secondary">Set start here</button></div>
+<div><span class="eyebrow">End</span><output id="end-angle">Not set</output><button id="teach-low-b" type="button" class="secondary">Set end here</button></div>
+</div>
+<button id="tune-prepare" type="button" class="secondary">Go to start only</button>
+</details>
+<details class="card" id="angle-calibration">
+<summary>Optional: calibrate physical degrees</summary>
+<p class="hint">Skip this for normal plucking. Save a working Start and End in Sweep arc instead. Different arm mountings can use different numbers.</p>
+<p class="hint">Only use these references if you need the displayed degrees to match measured physical angles. They map two commands to positions you have independently measured 180° apart; labeling two positions does not make them 180° apart.</p>
+<p class="hint">To teach a reference, position and hold the arm using the controls above, then choose Use held position. Saving does not move the arm.</p>
+<div class="jog-row">
+<div><label for="angle-zero-us">0° command (µs)</label><input id="angle-zero-us" type="number" min="500" max="2500" step="1" value="500"><button id="angle-set-zero" class="secondary" type="button">Use held position as 0°</button></div>
+<div><label for="angle-180-us">180° command (µs)</label><input id="angle-180-us" type="number" min="500" max="2500" step="1" value="2500"><button id="angle-set-180" class="secondary" type="button">Use held position as 180°</button></div>
+</div>
+<p id="angle-calibration-status" class="hint" role="status"></p>
+<button id="angle-save" type="button">Save angle references</button><button id="angle-recall" type="button" class="text-button">Restore active references</button>
+</details>
+<details class="card advanced-servo" id="servo-advanced">
+<summary>Advanced settings</summary>
+<details><summary>Raw pulse widths</summary>
+<p class="hint">These are the underlying commands, in microseconds (µs), rather than measured angles.</p>
+<div class="angle-steps"><button id="tune-minus25" type="button" class="secondary">−25 µs</button><button id="tune-minus5" type="button" class="secondary">−5 µs</button><button id="tune-plus5" type="button" class="secondary">+5 µs</button><button id="tune-plus25" type="button" class="secondary">+25 µs</button></div>
+<label for="tune-pulse">Position command (µs)</label><input id="tune-pulse" type="number" min="500" max="2500" step="5" value="1500">
+<div class="jog-row"><div><label for="tune-low-a">String edge A (µs)</label><input id="tune-low-a" type="number" min="500" max="2500" placeholder="Not set"></div><div><label for="tune-low-b">String edge B (µs)</label><input id="tune-low-b" type="number" min="500" max="2500" placeholder="Not set"></div></div>
+<label for="tune-reverse">Pulse direction</label><select id="tune-reverse"><option value="0">Increasing</option><option value="1">Decreasing</option></select>
+<details><summary>Legacy two-string calibration</summary><p class="hint">For older mounts where one servo crossed two strings.</p>
+<div class="jog-row"><div><label for="tune-high-a">Second string edge A (µs)</label><input id="tune-high-a" type="number" min="500" max="2500" placeholder="Not set"><button id="teach-high-a" type="button" class="secondary">Set edge here</button></div><div><label for="tune-high-b">Second string edge B (µs)</label><input id="tune-high-b" type="number" min="500" max="2500" placeholder="Not set"><button id="teach-high-b" type="button" class="secondary">Set edge here</button></div></div>
+<label for="tune-target">Region to test</label><select id="tune-target"><option value="0" selected>First string</option><option value="1">Second string</option><option value="2">Both strings</option></select></details>
+</details>
+<button id="tune-disable-startup" type="button" class="secondary">Keep slider stopped at startup</button>
+<p class="hint">Saves the slider startup preference. The shared 12 V supply must be on for servo power.</p>
+<svg hidden viewBox="0 0 1000 95" aria-hidden="true"><rect id="tune-low-plot"/><rect id="tune-high-plot"/><line id="tune-position-plot"/></svg>
+</details>
+</div>
+</section>
+<section id="slider-view" role="tabpanel" aria-labelledby="slider-tab" hidden>
+<p id="motor-state" class="status" role="status">Reading motor state...</p>
+<label class="arm"><input id="enable-motor" type="checkbox">Mechanism is clear — enable controls</label>
+<section class="card" aria-labelledby="control-source-title">
+  <h2 id="control-source-title">Control from</h2>
+  <div class="jog-row" role="group" aria-label="Movement control source">
+    <button id="phone-mode" type="button" aria-pressed="true">Phone</button>
+    <button id="midi-enable" type="button" aria-pressed="false" disabled>MIDI / Daisy</button>
+  </div>
+  <p id="control-source-status" class="status" role="status">Reading control mode...</p>
+  <p class="hint">Switching stops the current move. Stop below always returns to Phone mode. In MIDI mode, send a new position once; Daisy can continue with this page closed.</p>
+</section>
+<section class="card" aria-labelledby="notes-title">
+  <h2 id="notes-title">Chords</h2>
+  <label for="slide-mode">Slide style</label>
+  <select id="slide-mode"><option value="musical">Musical</option><option value="fixed">Fixed</option></select>
+  <label for="slide-limit" id="slide-label">Slide drive limit</label>
+  <input type="range" id="slide-limit" min="10" max="80" step="1" value="80">
+  <p class="hint" id="slide-info"></p>
+  <div class="notes-grid">
+    <button id="note-1-go" type="button" aria-label="Go to chord I" disabled>I</button>
+    <button id="note-4-go" type="button" aria-label="Go to chord flat III" disabled>♭III</button>
+    <button id="note-2-go" type="button" aria-label="Go to chord IV" disabled>IV</button>
+    <button id="note-3-go" type="button" aria-label="Go to chord V" disabled>V</button>
+    <button id="note-5-go" type="button" aria-label="Go to high I" disabled>High I</button>
+  </div>
+  <p id="chord-readiness" class="hint" role="status">Reading chord availability...</p>
+</section>
+<section class="card" aria-labelledby="motor-title">
+  <h2 id="motor-title">Motor control</h2>
+  <p class="position"><span id="position-counts">—</span> <small>counts</small></p>
+  <p id="range-state" class="hint">Travel has not been calibrated.</p>
+  <label for="jog-speed"><strong>Manual speed</strong> <output id="jog-value" for="jog-speed" style="float:right;font-weight:700;color:#116b60">35%</output></label>
+  <div style="display:grid;grid-template-columns:54px minmax(0,1fr) 54px;align-items:center;gap:10px">
+    <button type="button" class="secondary" id="jog-less" aria-label="Decrease by five percentage points">−5</button>
+    <input id="jog-speed" type="range" min="10" max="100" step="1" value="35" autocomplete="off" style="padding:0;accent-color:#116b60;height:44px">
+    <button type="button" class="secondary" id="jog-more" aria-label="Increase by five percentage points">+5</button>
+  </div>
+  <div class="jog-row">
+    <button id="forward" class="hold-button" type="button" disabled>Hold forward</button>
+    <button id="reverse" class="hold-button" type="button" disabled>Hold reverse</button>
+  </div>
+  <p class="hint">Sets motor power for both Hold buttons. Release to stop. If it stalls, release before increasing power.</p>
+  <div id="recovery-panel" hidden>
+    <p id="fault-detail" class="status" role="status"></p>
+    <button id="recover" type="button" disabled>Clear fault — keep stopped</button>
+    <p id="recovery-hint" class="hint"></p>
+  </div>
+  <p id="motor-message" role="status">Drive starts off. Enable controls when ready.</p>
+</section>
+<section class="card" aria-labelledby="calibration-title">
+  <h2 id="calibration-title">Calibration</h2>
+  <label for="cal-speed" id="cal-label">Calibration drive</label>
+  <input type="range" id="cal-speed" min="10" max="80" step="1" value="80">
+  <p class="hint">Applies to both passes. Check that the carriage reaches both ends. Low drive can cause a false stop.</p>
+  <button id="calibrate" type="button" disabled>Calibrate travel</button>
+  <p id="calibration-message" role="status">Find both ends, then stop at zero for chord I.</p>
+  <details>
+    <summary>Startup setting and calibration details</summary>
+    <p>Calibration moves in the Hold forward direction first, then reverses and stops at 0 counts. Saved chords are kept.</p>
+    <p>Calibrate travel also enables calibration at startup.</p>
+    <p id="auto-calibration-state" class="hint">Reading startup setting...</p>
+    <button id="disable-auto" class="secondary" type="button" disabled>Disable startup calibration</button>
+    <p class="hint">Stopped encoder counts identify an end; a jam can look the same. Check that both ends are reached. Each leg has a 5-second timeout.</p>
+  </details>
+</section>
+<section class="card" aria-labelledby="blues-title">
+  <h2 id="blues-title">12-bar blues</h2>
+  <p id="chart-summary" class="hint"></p>
+  <details id="chart-settings" hidden><summary>Edit chords by bar</summary>
+    <div class="bar-editor">
+      <label>Bar 1<select id="bar-1"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 2<select id="bar-2"><option value="1">I</option><option value="2" selected>IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 3<select id="bar-3"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 4<select id="bar-4"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 5<select id="bar-5"><option value="1">I</option><option value="2" selected>IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 6<select id="bar-6"><option value="1">I</option><option value="2" selected>IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 7<select id="bar-7"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 8<select id="bar-8"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 9<select id="bar-9"><option value="1">I</option><option value="2">IV</option><option value="3" selected>V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 10<select id="bar-10"><option value="1">I</option><option value="2" selected>IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 11<select id="bar-11"><option value="1" selected>I</option><option value="2">IV</option><option value="3">V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+      <label>Bar 12<select id="bar-12"><option value="1">I</option><option value="2">IV</option><option value="3" selected>V</option><option value="4">♭III</option><option value="5">High I</option></select></label>
+    </div>
+    <button class="secondary" type="button" id="reset-bars">Reset to I, IV and V</button>
+    <p class="hint">Edit while stopped. Changes apply on Play and stay in this browser. Saved rail positions stay the same.</p>
+  </details>
+  <label for="blues-bpm">Tempo (BPM)</label>
+  <input id="blues-bpm" type="number" min="40" max="120" step="1" value="60" inputmode="numeric" aria-describedby="tempo-message">
+  <p id="tempo-message" class="hint" role="status">40–120 BPM. Maximum: 120.</p>
+  <label for="backing-mode">Phone sound</label>
+  <select id="backing-mode"><option value="drums">Shuffle drums</option><option value="click">Metronome</option><option value="off">Off — visual cues only</option></select>
+  <label for="backing-volume">Backing volume</label>
+  <input id="backing-volume" type="range" min="0" max="100" value="35">
+  <label for="excitation-mode">String excitation</label>
+  <select id="excitation-mode"><option value="off">Off</option><option value="pattern">Servo pattern · saved arcs</option><option value="servo">One servo · bench endpoints once per bar</option><option value="ebow">E-bow: manually powered</option></select>
+  <button type="button" class="secondary" id="blues-alternate" disabled>Use alternating strum · 1–3–5 / 2–4–6 every 2 beats</button>
+  <fieldset id="blues-pattern" hidden></fieldset>
+  <p id="excitation-status" class="hint" role="status">String excitation is off.</p>
+  <label id="blues-confirm" class="arm" hidden><input id="servo-confirmed" type="checkbox"><span id="blues-confirm-label">I tested the arcs and the arms are clear.</span></label>
+  <button id="play-blues" type="button" disabled>Play blues loop</button>
+  <p class="hint">Repeats until Stop. Keep this page open and your phone awake.</p>
+  <p id="blues-stop-note" role="status" hidden></p>
+  <p id="blues-message" class="status" role="status">Reading saved chords…</p>
+  <p id="chord-cue">Four-beat count-in, then I.</p>
+  <div class="beat-row" aria-label="Beat in the bar"><span id="beat-1">1</span><span id="beat-2">2</span><span id="beat-3">3</span><span id="beat-4">4</span></div>
+  <p id="backing-status" class="hint" role="status">Sound plays from your phone when you tap Play.</p>
+  <details>
+    <summary>Playback details</summary>
+    <p class="hint">The rail heads to the first chord during the count-in. The phone and strumming pattern follow the ESP32 clock, even while the rail moves. With alternating strums every two beats, servos 1, 3 and 5 play on beat 1 and servos 2, 4 and 6 play on beat 3. The one-servo bench test uses separate endpoints once per bar. Switch a manual E-bow on and off yourself. Bluetooth speakers can add delay. Keep this page open and your phone awake. Losing contact stops playback within 1.5 seconds.</p>
+  </details>
+</section>
+<details class="card" id="midi-panel">
+  <summary>MIDI link diagnostics</summary>
+  <p class="hint">Enter encoder counts in the matched control patch. One message requests one destination; feedback reports measured encoder counts.</p>
+  <p id="midi-health" class="status" role="status">Open this panel to read the link.</p>
+  <p id="midi-motion-message" class="hint"></p>
+  <h3>Daisy → ESP32: requested position</h3>
+  <p><strong id="midi-rx">Waiting for pitch bend</strong></p>
+  <p id="midi-target" class="hint">Encoder target is available after calibration.</p>
+  <h3>ESP32 → Daisy: measured position</h3>
+  <p><strong id="midi-tx">Waiting for a calibrated position</strong></p>
+  <p id="midi-counts" class="hint"></p>
+  <p id="midi-traffic" class="hint"></p>
+  <p id="midi-errors" class="hint"></p>
+  <p id="midi-bytes" class="hint"></p>
+  <p class="hint">Channel 1 · ESP32 RX GPIO16 / TX GPIO17 · 31,250 baud</p>
+</details>
+
+<script>
+(() => {
+  const panel = document.getElementById('midi-panel');
+  const health = document.getElementById('midi-health');
+  let pending = false;
+  const labels = {0: 'Position unavailable', 1: 'Ready', 2: 'Moving', 3: 'Settling', 127: 'Motion fault'};
+  async function refreshMidi() {
+    if (!panel.open || document.hidden || pending) return;
+    pending = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+    try {
+      const response = await fetch('/midi/state', {cache: 'no-store', signal: controller.signal});
+      if (!response.ok) throw new Error('MIDI status unavailable');
+      const state = await response.json();
+      health.textContent = state.initialized
+        ? (labels[state.status] || 'Reading') + (state.motion_enabled ? ' - MIDI movement enabled' : ' - MIDI movement disabled')
+        : 'MIDI initialization failed: ' + state.error;
+      health.dataset.state = !state.initialized || state.status === 127 ? 'error' : '';
+      document.getElementById('midi-motion-message').textContent = state.motion_message;
+      document.getElementById('midi-errors').textContent = 'Errors by type - framing: ' + state.frame_errors
+        + '; parity: ' + state.parity_errors + '; break: ' + state.breaks + '; FIFO overflow: ' + state.fifo_overflows
+        + '; buffer full: ' + state.buffer_full + '; RX read: ' + state.rx_read_errors + '; TX write: ' + state.tx_write_errors;
+      document.getElementById('midi-bytes').textContent = 'Last RX bytes (decimal, up to 16): ' + (state.rx_preview || 'none')
+        + '. Other-channel pitch bends: ' + state.other_channels + '. Motion packets accepted/ignored: '
+        + state.motion_accepted + '/' + state.motion_ignored;
+      document.getElementById('midi-rx').textContent = state.rx_valid
+        ? state.rx_value + ' encoder counts'
+        : 'Waiting for channel 1 pitch bend';
+      document.getElementById('midi-target').textContent = state.rx_valid
+        ? (state.target_valid ? 'Requested destination: ' + state.target_counts + ' encoder counts. '
+          : state.calibrated ? 'Outside calibrated travel: 0 to ' + state.max_counts + ' counts. '
+          : 'Calibrate before moving. ')
+          + 'Last received ' + (state.rx_age_ms / 1000).toFixed(1) + ' s ago.'
+        : 'Send a pitch-bend message from Daisy.';
+      document.getElementById('midi-tx').textContent = state.tx_valid
+        ? state.tx_value + ' encoder counts'
+        : 'Position feedback paused';
+      document.getElementById('midi-counts').textContent = 'Measured: ' + state.position_counts + ' encoder counts'
+        + (state.calibrated ? ' · calibrated span: ' + state.max_counts : ' · calibration unavailable')
+        + (state.tx_valid ? ' · last sent ' + (state.tx_age_ms / 1000).toFixed(1) + ' s ago.' : '.');
+      document.getElementById('midi-traffic').textContent = 'RX: ' + state.rx_messages + ' pitch-bend messages / '
+        + state.rx_bytes + ' bytes · TX: ' + state.tx_messages + ' position messages · UART errors: ' + state.uart_errors;
+    } catch (error) {
+      health.textContent = 'Connection unavailable. Values below may be stale.';
+      health.dataset.state = 'error';
+    } finally {
+      clearTimeout(timeout);
+      pending = false;
+    }
+  }
+  panel.addEventListener('toggle', refreshMidi);
+  document.addEventListener('visibilitychange', refreshMidi);
+  setInterval(refreshMidi, 500);
+})();
+</script>
+<details class="card" id="tuning-settings">
+  <summary>Tune and save chord positions</summary>
+  <p class="hint">Use the hold buttons or enter a position, then replace the desired chord. Saved on the ESP32 after power-off.</p>
+  <div class="saved-chord">
+    <h3>Chord I <span id="note-1-position" class="hint">Reading...</span></h3>
+    <button id="note-1-save" class="secondary" type="button" disabled>Save current as I</button>
+  </div>
+  <div class="saved-chord">
+    <h3>High I <span id="note-5-position" class="hint">Reading...</span></h3>
+    <button id="note-5-save" class="secondary" type="button" disabled>Save current as High I</button>
+    <p class="hint">Tune the octave by ear, then save it here. High I stays on this ESP32 and is separate from the four-chord calibration backup.</p>
+    <h3>Chord ♭III <span id="note-4-position" class="hint">Reading...</span></h3>
+    <button id="note-4-save" class="secondary" type="button" disabled>Save current as ♭III</button>
+    <p class="hint">Used in bar 4. Tune this position by ear; it is not calculated from the encoder range.</p>
+  </div>
+  <div class="saved-chord">
+    <h3>Chord IV <span id="note-2-position" class="hint">Reading...</span></h3>
+    <button id="note-2-save" class="secondary" type="button" disabled>Save current as IV</button>
+  </div>
+  <div class="saved-chord">
+    <h3>Chord V <span id="note-3-position" class="hint">Reading...</span></h3>
+    <button id="note-3-save" class="secondary" type="button" disabled>Save current as V</button>
+  </div>
+  <p id="notes-message" class="status" role="status" aria-live="polite">Calibrate before saving positions.</p>
+  <h2 id="position-title">Choose a position</h2>
+  <form id="position-form">
+    <label for="target-position">Position in encoder counts</label>
+    <input id="target-position" type="number" min="0" step="1" required disabled placeholder="Calibrate travel first">
+    <button id="move-position" type="submit" disabled>Move to position</button>
+  </form>
+  <p id="position-message" role="status">Calibrate first to set the available range.</p>
+  <p class="hint">Approach uses position and measured speed. A missed stop gets up to four short corrections with settling between them. Remaining position error is shown as a warning; musical timing continues. Stall and encoder faults still stop motion.</p>
+</details>
+<details class="card">
+  <summary>Connection and encoder details</summary>
+  <p id="encoder-state" class="hint">Reading encoder counter...</p>
+  <p class="hint">Before calibration, counts are relative to power-on. Each hold is limited to 8 seconds. Losing phone contact cuts held drive after about 0.35 seconds. The motor may coast.</p>
+  <button id="ping" class="secondary" type="button">Send PING</button>
+  <p id="ping-result" class="status" role="status" aria-live="polite">Ready to test.</p>
+</details>
+<details class="card">
+  <summary>Firmware update settings</summary>
+  <p class="hint">Saving switches the ESP32 to wahoo to check for updates. Its phone network will disconnect.</p>
+  <form id="settings">
+    <label for="address">Firmware update address</label>
+    <input id="address" type="url" maxlength="255" required
+           autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="https://server:8443/esp32_ota.bin">
+    <button id="save" type="submit">Save and use wahoo</button>
+  </form>
+  <p id="message" role="status">Loading saved address...</p>
+</details>
+<details class="card" id="legacy-servo"><summary>Song strummer settings</summary><section aria-labelledby="servo-title">
+  <h2 id="servo-title">Servo bench test</h2>
+  <p class="hint">Keep startup slide calibration disabled. The shared 12 V supply must be on for the 5 V servo rail. No slide calibration or encoder is required. Testing cancels slide movement and pending startup calibration.</p>
+  <div id="servo-settings">
+    <label for="servo-a">Stroke endpoint A (microseconds)</label>
+    <input id="servo-a" type="number" min="500" max="2500" step="1" value="1450">
+    <label for="servo-b">Stroke endpoint B (microseconds)</label>
+    <input id="servo-b" type="number" min="500" max="2500" step="1" value="1550">
+    <label class="arm"><input id="enable-servo-test" type="checkbox">Servo is clear — enable servo test</label>
+    <button id="servo-test" type="button" aria-describedby="servo-test-status" disabled>Test A → B once (1 second)</button>
+    <p id="servo-test-status" class="status" role="status">Reading servo status...</p>
+    <p class="hint">The selected servo plucks its string in one-servo mode. Play first positions at A, then alternates B/A on beat 1 of each bar. Preparation can touch the strings. Defaults are starting values for bench calibration, not calibrated angles. Stop removes the servo signal without a return stroke.</p>
+  </div>
+</section></details>
+</section>
+</fieldset>
+<details class="card" id="calibration-files">
+  <summary>Calibration backup &amp; restore</summary>
+  <p class="hint">Save all six servo arcs, angle references and four chord positions. Only saved values are included. Music presets, Wi-Fi and live rail travel stay separate.</p>
+  <button id="cal-download" type="button">Download configuration</button>
+  <button id="cal-choose" class="secondary" type="button">Restore configuration</button>
+  <input id="cal-file" type="file" accept=".json,application/json" hidden>
+  <button id="cal-reset" type="button" class="text-button" style="color:#982929">Reset calibration</button>
+  <div id="cal-preview" hidden>
+    <h3 id="cal-title"></h3>
+    <p id="cal-summary" class="hint" style="white-space:pre-line"></p>
+    <label class="arm"><input type="checkbox" id="cal-ack"> I understand this replaces saved calibration for all six servos and four chords.</label>
+    <button type="button" id="cal-apply" disabled>Apply</button>
+    <button type="button" id="cal-cancel" class="secondary">Cancel</button>
+  </div>
+  <p id="cal-status" role="status" aria-live="polite" class="hint"></p>
+</details>
+<details class="connection-details"><summary>Connection details</summary><p id="network-state">Reading connection…</p></details>
+<div class="stop-dock"><button id="stop" type="button">Stop all motion</button></div>
+<script>
+// BEGIN BACKING ENGINE — shared-clock cues, tested without hardware.
+class BluesBacking {
+  constructor(now, contextFactory) {
+    this.now = now; this.contextFactory = contextFactory;
+    this.samples = []; this.offset = 0; this.state = null; this.lastAt = -Infinity;
+    this.start = 0; this.beatMs = 1000; this.cursor = null;
+    this.context = null; this.master = null; this.sources = new Set();
+    this.enabled = false; this.mode = 'drums'; this.volume = .35; this.soundError = '';
+    this.pattern = ['I','IV','I','♭III','IV','IV','I','I','V','IV','I','V'];
+  }
+  cancelScheduled() {
+    for (const source of this.sources) {
+      try { source.stop(); source.disconnect(); } catch (_) {}
+    }
+    this.sources.clear(); this.cursor = null;
+  }
+  stop() {
+    this.enabled = false; this.state = null; this.start = 0;
+    this.cancelScheduled();
+  }
+  async enable(mode) {
+    this.cancelScheduled(); this.mode = mode || 'drums'; this.enabled = true;
+    this.soundError = '';
+    if (this.mode === 'off') return;
+    try {
+      if (!this.context) {
+        this.context = this.contextFactory();
+        this.master = this.context.createGain();
+        this.master.gain.value = this.volume;
+        this.master.connect(this.context.destination);
+        this.noise = this.context.createBuffer(1, this.context.sampleRate * .2, this.context.sampleRate);
+        const data = this.noise.getChannelData(0);
+        for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1;
+      }
+      await this.context.resume();
+      if (this.context.state !== 'running') throw Error('Audio is suspended');
+    } catch (_) { this.soundError = 'Sound unavailable on this browser. Visual cues still work.'; }
+  }
+  setVolume(value) {
+    this.volume = Math.max(0, Math.min(1, Number(value) || 0));
+    if (this.master) this.master.gain.value = this.volume;
+  }
+  observe(state, sent, received) {
+    if (!state.blues_active || state.faulted) { this.state = null; this.cancelScheduled(); return; }
+    const valid = Number.isSafeInteger(state.clock_us) && state.clock_us >= 0 &&
+      Number.isSafeInteger(state.blues_start_us) && state.blues_start_us >= 0 &&
+      Number.isSafeInteger(state.blues_bar_us) && state.blues_bar_us >= 2000000 && state.blues_bar_us <= 6000000;
+    if (!valid || received < sent || received - sent > 1000) return;
+    const rtt = received - sent, offset = (sent + received) / 2 - state.clock_us / 1000;
+    if (this.state && state.clock_us < this.state.clock_us) {
+      this.samples = []; this.cancelScheduled();
+    }
+    this.samples = this.samples.filter(s => received - s.at < 15000);
+    this.samples.push({at: received, rtt, offset});
+    const best = this.samples.reduce((a,b) => a.rtt < b.rtt ? a : b);
+    if (Math.abs(best.offset - this.offset) > 100) this.cancelScheduled();
+    this.offset = best.offset;
+    if (state.blues_start_us !== this.start || state.blues_bar_us / 4000 !== this.beatMs) this.cancelScheduled();
+    this.start = state.blues_start_us; this.beatMs = state.blues_bar_us / 4000;
+    this.state = state; this.lastAt = received;
+  }
+  fresh(now = this.now()) { return this.state && now - this.lastAt <= 1000; }
+  beatAt(now = this.now()) { return (now - this.offset - this.start / 1000) / this.beatMs; }
+  cue(now = this.now()) {
+    if (!this.state) return {phase:'idle', text:'Four-beat count-in, then '+this.pattern[0]+'.'};
+    if (!this.fresh(now)) return {phase:'stale', text:'Waiting for timing from the ESP32…'};
+    if (!this.start) return {phase:'preparing', text:'Moving to '+this.pattern[0]+'.'};
+    const beat = this.beatAt(now);
+    if (beat < -4) return {phase:'ready', text:'Get ready: '+this.pattern[0]};
+    if (beat < 0) return {phase:'count', beat:Math.floor(beat) + 5, text:'Count in · ' + (Math.floor(beat) + 5) + ' of 4 · then '+this.pattern[0]};
+    const absoluteBar = Math.floor(beat / 4), bar = absoluteBar % 12;
+    let next = absoluteBar + 1;
+    while (next < absoluteBar+12 && this.pattern[next % 12] === this.pattern[bar]) ++next;
+    if (next===absoluteBar+12) return {phase:'playing',bar:bar+1,beat:Math.floor(beat)%4+1,
+      chord:this.pattern[bar],next:null,text:'Hold '+this.pattern[bar]+' throughout the loop.'};
+    const remaining = next * 4 - beat;
+    return {phase:'playing', bar:bar + 1, beat:Math.floor(beat) % 4 + 1,
+      chord:this.pattern[bar], next:this.pattern[next % 12], remaining,
+      text:'Now ' + this.pattern[bar] + ' · next ' + this.pattern[next % 12] + ' in ' + Math.max(1, Math.ceil(remaining)) + ' beats'};
+  }
+  voice(kind, at, accent = false) {
+    const ctx = this.context, gain = ctx.createGain();
+    let source, filter = null, duration;
+    if (kind === 'kick' || kind === 'click') {
+      source = ctx.createOscillator();
+      duration = kind === 'kick' ? .16 : .055;
+      source.frequency.setValueAtTime(kind === 'kick' ? 130 : accent ? 1400 : 950, at);
+      if (kind === 'kick') source.frequency.exponentialRampToValueAtTime(45, at + .12);
+      source.connect(gain);
+    } else {
+      source = ctx.createBufferSource(); source.buffer = this.noise;
+      filter = ctx.createBiquadFilter(); filter.type = 'highpass';
+      filter.frequency.value = kind === 'hat' ? 6500 : 1400;
+      duration = kind === 'hat' ? .035 : .13;
+      source.connect(filter); filter.connect(gain);
+    }
+    gain.gain.setValueAtTime(kind === 'hat' ? .12 : kind === 'snare' ? .3 : .55, at);
+    gain.gain.exponentialRampToValueAtTime(.001, at + duration);
+    gain.connect(this.master);
+    this.sources.add(source);
+    source.onended = () => { this.sources.delete(source); source.disconnect(); gain.disconnect(); if (filter) filter.disconnect(); };
+    source.start(at); source.stop(at + duration + .01);
+  }
+  tick(now = this.now()) {
+    if (!this.enabled || !this.fresh(now) || !this.start) { this.cancelScheduled(); return; }
+    if (this.mode === 'off' || !this.context || this.context.state !== 'running') { this.cancelScheduled(); return; }
+    // Audio clock schedules beats; a timer only refills a short look-ahead window.
+    const position = this.beatAt(now);
+    const earliest = Math.max(-12, Math.ceil((position + 10 / this.beatMs) * 3));
+    this.cursor = this.cursor === null ? earliest : Math.max(this.cursor, earliest);
+    const horizon = this.beatAt(now + 120) * 3;
+    while (this.cursor <= horizon) {
+      const step = this.cursor++, beat = Math.floor(step / 3), sub = ((step % 3) + 3) % 3;
+      const browserTime = this.start / 1000 + this.offset + step * this.beatMs / 3;
+      const at = this.context.currentTime + (browserTime - now) / 1000;
+      if (step < 0) { if (sub === 0) this.voice('click', at, step === -12); continue; }
+      if (this.mode === 'click') { if (sub === 0) this.voice('click', at, beat % 4 === 0); continue; }
+      // Shuffle eighths, kick on 1/3 and snare on 2/4.
+      if (sub === 0 || sub === 2) this.voice('hat', at);
+      if (sub === 0) this.voice(beat % 2 === 0 ? 'kick' : 'snare', at);
+    }
+  }
+}
+// END BACKING ENGINE
+window.BluesBacking = BluesBacking;
+
+const address = document.getElementById('address');
+const message = document.getElementById('message');
+const save = document.getElementById('save');
+const ping = document.getElementById('ping');
+const pingResult = document.getElementById('ping-result');
+const version = document.getElementById('version');
+
+// Each request ends after five seconds if the board stops responding.
+async function requestText(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      ...options, cache: 'no-store', signal: controller.signal
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text || 'The ESP32 could not complete the request.');
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+requestText('/version')
+  .then(text => { version.textContent = text.trim(); })
+  .catch(() => { version.textContent = 'Unavailable - reconnect and reload this page.'; });
+
+requestText('/url')
+  .then(text => {
+    address.value = text;
+    message.textContent = 'Enter the full HTTPS address of your firmware file.';
+  })
+  .catch(() => { message.textContent = 'Could not read saved settings. Reconnect and reload this page.'; });
+
+ping.onclick = async () => {
+  ping.disabled = true;
+  pingResult.dataset.state = 'pending';
+  pingResult.textContent = 'Sending PING...';
+  const started = performance.now();
+  try {
+    const reply = (await requestText('/ping')).trim();
+    if (reply !== 'PONG') throw new Error('Unexpected reply');
+    const elapsed = Math.round(performance.now() - started);
+    pingResult.dataset.state = 'success';
+    pingResult.textContent = 'PONG - ESP32 replied in ' + elapsed + ' ms.';
+  } catch (error) {
+    pingResult.dataset.state = 'error';
+    pingResult.textContent = 'No PONG received. Check the ESP32 is powered and your phone is connected to SlideGuitar-Setup, then try again.';
+  } finally {
+    ping.disabled = false;
+  }
+};
+
+document.getElementById('settings').onsubmit = async event => {
+  event.preventDefault();
+  save.disabled = true;
+  message.textContent = 'Saving...';
+  enableMotor.checked = false;
+  await endHold('Switching to update mode.', true);
+  updateMotorButtons();
+  try {
+    message.textContent = await requestText('/url', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Setup-Request': '1'
+      },
+      body: address.value.trim()
+    });
+    ping.disabled = true;
+    pingResult.dataset.state = 'pending';
+    pingResult.textContent = 'ESP32 is restarting. Setup Wi-Fi will disconnect.';
+  } catch (error) {
+    message.textContent = error.name === 'AbortError' || error instanceof TypeError
+      ? 'Connection lost. Reconnect to setup Wi-Fi and check the saved address before trying again.'
+      : error.message;
+    save.disabled = false;
+  }
+};
+
+const enableMotor = document.getElementById('enable-motor');
+const slideMode = document.getElementById('slide-mode');
+const slideLimit = document.getElementById('slide-limit');
+const calSpeed = document.getElementById('cal-speed');
+let calibrationLoaded = false;
+slideMode.value = 'musical';
+slideLimit.value = calSpeed.value = '80';
+function showDrive() {
+  const musical = slideMode.value === 'musical';
+  document.getElementById('slide-label').textContent = (musical ? 'Maximum slide drive ' : 'Slide drive ') + slideLimit.value + '%';
+  document.getElementById('slide-info').textContent = (musical ?
+    'Varies drive by chord and distance, with extra phrasing in the blues loop.' :
+    'Uses the same drive setting for each move. The rail still slows near its target.') +
+    ' Applies to saved chords, chord + strum and the blues loop on this page.';
+  document.getElementById('cal-label').textContent = 'Calibration drive ' + calSpeed.value + '%';
+}
+slideMode.onchange = slideLimit.oninput = showDrive;
+calSpeed.oninput = () => { calibrationLoaded = true; showDrive(); };
+showDrive();
+window.slideHeaders = slot => ({'X-Slide': [slideLimit.value, slideMode.value === 'musical' ? 1 : 0, slot].join(',')});
+const jogSpeed = document.getElementById('jog-speed');
+const jogLess = document.getElementById('jog-less');
+const jogMore = document.getElementById('jog-more');
+function showJogSpeed() {
+  const value = Number(jogSpeed.value);
+  document.getElementById('jog-value').textContent = value + '%';
+  jogLess.disabled = jogSpeed.disabled || value <= 10;
+  jogMore.disabled = jogSpeed.disabled || value >= 100;
+}
+jogSpeed.value = '35';
+jogSpeed.oninput = showJogSpeed;
+for (const [button, delta] of [[jogLess,-5],[jogMore,5]]) button.onclick = () => {
+  if (button.disabled || jogSpeed.disabled) return;
+  jogSpeed.value = String(Math.max(10, Math.min(100, Number(jogSpeed.value) + delta)));
+  showJogSpeed();
+};
+showJogSpeed();
+const forward = document.getElementById('forward');
+const reverse = document.getElementById('reverse');
+const stop = document.getElementById('stop');
+const motorState = document.getElementById('motor-state');
+const motorMessage = document.getElementById('motor-message');
+const positionCounts = document.getElementById('position-counts');
+const encoderState = document.getElementById('encoder-state');
+const rangeState = document.getElementById('range-state');
+const calibrate = document.getElementById('calibrate');
+const calibrationMessage = document.getElementById('calibration-message');
+const autoState = document.getElementById('auto-calibration-state');
+const disableAuto = document.getElementById('disable-auto');
+const targetPosition = document.getElementById('target-position');
+const movePosition = document.getElementById('move-position');
+const positionMessage = document.getElementById('position-message');
+const notesMessage = document.getElementById('notes-message');
+const recover = document.getElementById('recover');
+const recoveryPanel = document.getElementById('recovery-panel');
+const recoveryHint = document.getElementById('recovery-hint');
+const chordReadiness = document.getElementById('chord-readiness');
+const faultDetail = document.getElementById('fault-detail');
+const playBlues = document.getElementById('play-blues');
+const bluesBpm = document.getElementById('blues-bpm');
+const excitationMode = document.getElementById('excitation-mode');
+const servoA = document.getElementById('servo-a');
+const servoB = document.getElementById('servo-b');
+const servoConfirmed = document.getElementById('servo-confirmed');
+const servoTest = document.getElementById('servo-test');
+const enableServoTest = document.getElementById('enable-servo-test');
+const servoTestStatus = document.getElementById('servo-test-status');
+let servoTestMessage = '';
+enableServoTest.onchange = () => {
+  servoTestMessage = '';
+  if (!enableServoTest.checked) endHold('Servo test stopped.', true);
+  else updateMotorButtons();
+};
+function servoSettingsValid() {
+  const limits = window.servoTravelLimits || [500,2500];
+  return [servoA.value, servoB.value].every(v => /^\d{3,4}$/.test(v) && Number(v) >= limits[0] && Number(v) <= limits[1]) && servoA.value !== servoB.value;
+}
+function showBluesPattern() {
+  servoConfirmed.checked = false;
+  window.bluesPattern?.mount(excitationMode.value === 'pattern' && !document.getElementById('slider-view').hidden);
+  updateMotorButtons();
+}
+window.showBluesPattern = showBluesPattern;
+excitationMode.onchange = showBluesPattern;
+const bluesAlternate = document.getElementById('blues-alternate');
+bluesAlternate.onclick = () => {
+  if (bluesAlternate.disabled || !window.bluesPattern) return;
+  excitationMode.value = 'pattern';
+  const pattern = document.getElementById('music-pattern');
+  pattern.value = '1';
+  document.getElementById('music-beats').value = '2';
+  showBluesPattern();
+  // Refresh the shared editor even when it was already on the blues page.
+  pattern.dispatchEvent(new Event('input', {bubbles:true}));
+};
+document.getElementById('blues-pattern').addEventListener('input', event => {
+  if (!playback && !actionPending) { servoConfirmed.checked = false; updateMotorButtons(); }
+});
+for (const endpoint of [servoA, servoB]) endpoint.oninput = () => { servoConfirmed.checked = false; servoTestMessage = ''; updateMotorButtons(); };
+servoConfirmed.onchange = () => updateMotorButtons();
+const bluesMessage = document.getElementById('blues-message');
+const tempoMessage = document.getElementById('tempo-message');
+let lastValidTempo = 60;
+function readBluesTempo() {
+  const value = bluesBpm.value.trim();
+  const number = Number(value);
+  return /^\d+$/.test(value) && Number.isInteger(number) && number >= 40 && number <= 120 ? number : null;
+}
+function editBluesTempo(commit = false) {
+  const raw = bluesBpm.value.trim(), number = Number(raw);
+  if (number > 120) {
+    bluesBpm.value = '120';
+    tempoMessage.textContent = 'Maximum 120 BPM. Tempo set to 120.';
+  } else if (commit && readBluesTempo() === null) {
+    const corrected = raw !== '' && Number.isFinite(number)
+      ? Math.max(40, Math.min(120, Math.round(number))) : lastValidTempo;
+    bluesBpm.value = String(corrected);
+    tempoMessage.textContent = 'Tempo set to ' + corrected + ' BPM. Choose 40–120 BPM.';
+  } else if (!commit) {
+    tempoMessage.textContent = readBluesTempo() === null
+      ? 'Enter a whole number from 40 to 120 BPM.'
+      : '40–120 BPM. Maximum: 120.';
+  }
+  if (readBluesTempo() !== null) lastValidTempo = readBluesTempo();
+  updateMotorButtons();
+}
+bluesBpm.oninput = () => editBluesTempo();
+bluesBpm.onchange = () => editBluesTempo(true);
+
+const backingMode = document.getElementById('backing-mode');
+const backingVolume = document.getElementById('backing-volume');
+const chordCue = document.getElementById('chord-cue');
+const backingStatus = document.getElementById('backing-status');
+const beatDots = [1,2,3,4].map(n => document.getElementById('beat-' + n));
+const backing = new BluesBacking(() => performance.now(), () => {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) throw Error('Web Audio unavailable');
+  return new Audio();
+});
+backingMode.onchange = () => {
+  if (playback) backing.enable(backingMode.value);
+  else backing.mode = backingMode.value;
+};
+backingVolume.oninput = () => backing.setVolume(Number(backingVolume.value) / 100);
+function refreshBacking() {
+  const cue = backing.cue();
+  chordCue.textContent = cue.text;
+  for (let i = 0; i < beatDots.length; ++i) beatDots[i].dataset.active = String(cue.beat === i + 1);
+  backing.tick();
+  backingStatus.textContent = backing.soundError || (cue.phase === 'stale' ? 'Sound paused while timing reconnects.'
+    : !playback ? 'Sound plays from your phone when you tap Play.'
+    : backing.mode === 'off' ? 'Visual cues only.'
+    : backing.context && backing.context.state === 'running' ? 'Phone sound on · keep this page open.'
+    : 'Sound paused. Choose Phone sound again to enable it.');
+}
+setInterval(refreshBacking, 25);
+const chordNames = ['I', 'IV', 'V', '♭III', 'High I'];
+function chordPositions(state) {
+  return Array.isArray(state?.notes) && state.notes.length===4 ? [...state.notes,state.high_i??-1] : null;
+}
+const defaultBars = '121122113213';
+const barInputs = Array.from({length:12},(_,i)=>document.getElementById('bar-'+(i+1)));
+const resetBars = document.getElementById('reset-bars');
+const chartKey = 'slideguitar-blues-bars';
+const validOrder = order => typeof order==='string' && /^[1-5]{12}$/.test(order);
+let editedBars = defaultBars;
+try {
+  const saved = localStorage.getItem(chartKey);
+  if (validOrder(saved)) editedBars = saved;
+} catch {}
+function changeBars(order) {
+  if (!validOrder(order) || playback || actionPending || lastState?.blues_active) return;
+  editedBars=order;
+  try { localStorage.setItem(chartKey,order); } catch {}
+  updateMotorButtons();
+}
+barInputs.forEach(input=>input.onchange=()=>changeBars(barInputs.map(b=>b.value).join('')));
+resetBars.onclick=()=>changeBars(defaultBars);
+function currentOrder(state) {
+  if (!validOrder(state?.blues_order)) return '121422113213'; // Original firmware.
+  return state.blues_active ? state.blues_order : editedBars;
+}
+function renderBars(state,locked) {
+  const order=currentOrder(state);
+  document.getElementById('chart-settings').hidden=!validOrder(state?.blues_order);
+  resetBars.disabled=locked;
+  barInputs.forEach((input,i)=>{
+    if(input.value!==order[i])input.value=order[i];
+    input.disabled=locked;
+    input.dataset.current=String(!!state?.blues_active && state.blues_bar===i+1);
+  });
+  backing.pattern=Array.from(order,n=>chordNames[Number(n)-1]);
+  const label=[0,4,8].map(i=>backing.pattern.slice(i,i+4).join(' · ')).join(' / ');
+  document.getElementById('chart-summary').textContent=label;
+}
+const noteControls = [1, 4, 2, 3, 5].map(slot => ({
+  slot,
+  go: document.getElementById('note-' + slot + '-go'),
+  save: document.getElementById('note-' + slot + '-save'),
+  position: document.getElementById('note-' + slot + '-position')
+}));
+let lastState = null;
+let calibrationError = '';
+let motorConnected = false;
+let motorReady = false;
+let encoderReady = false;
+let held = null;
+let statusPending = false;
+let stopping = false;
+let actionPending = false;
+let actionEpoch = 0;
+let playback = null;
+const stopNote=document.getElementById('blues-stop-note');
+function notePlaybackStop(reason) {
+  if (!playback || !stopNote.hidden) return;
+  stopNote.hidden=false;
+  stopNote.textContent='Stopped at '+(lastState?.blues_bar?'bar '+lastState.blues_bar:'count-in')+'. '+reason;
+}
+window.bluesRunning=()=>!!playback;
+window.notePlaybackStop=notePlaybackStop;
+window.bluesTimingToken = () => playback?.pattern ? playback.ticket : null;
+window.bluesPatternChanged = () => updateMotorButtons();
+function bluesServoIssue() {
+  const pattern = excitationMode.value === 'pattern';
+  if (!pattern && excitationMode.value !== 'servo') return '';
+  if (!lastState?.servo_available || lastState.servo_error) return 'Servo driver unavailable. Check PCA9685 power and wiring.';
+  if (pattern) {
+    if (!window.bluesPattern) return 'Loading pattern controls…';
+    const issue = window.bluesPattern.snapshot().issue;
+    if (issue) return issue;
+  } else if (!servoSettingsValid()) return 'Choose two different valid endpoints in Song strummer settings.';
+  return servoConfirmed.checked ? '' : 'Confirm the tested '+(pattern ? 'arcs' : 'endpoints')+' beside Play.';
+}
+
+function bluesStatus(state) {
+  if (!state) return 'Reading saved chords…';
+  if (state.midi_enabled) return 'Switch to Phone mode to play the blues and phone backing track.';
+  if (state.blues_active) return state.blues_bar > 0
+    ? 'Looping · Bar ' + state.blues_bar + ' of 12 · ' + state.blues_bpm + ' BPM · ' + backing.pattern[state.blues_bar - 1]
+    : (state.blues_message || 'Preparing the loop.');
+  if (state.faulted) return state.error || state.blues_message || 'Check the motion fault above.';
+  if (!state.calibrated) return 'Calibrate travel before playing. Saved chords are kept.';
+  const positions=chordPositions(state);
+  if (!positions?.every(Number.isInteger))
+    return 'Reload the page to read all four chord positions.';
+  const used = currentOrder(state);
+  const missing = chordNames.filter((_, i) => used.includes(String(i+1)) && positions[i] < 0);
+  if (missing.length) return 'Save ' + missing.join(', ') + ' under Tune and save chord positions to play this progression.';
+  const outside = chordNames.filter((_, i) => used.includes(String(i+1)) && positions[i] > state.max_counts);
+  if (outside.length) return 'Saved ' + outside.join(', ') + ' is outside this calibration. Check its position before playing.';
+  if (state.blues_message && state.blues_message.startsWith('Playback stopped:')) return state.blues_message;
+  if (!enableMotor.checked) return 'Enable controls to play the selected chords.';
+  if (state.busy || state.running || actionPending || stopping || state.cooldown_ms > 0) return 'Waiting for the current action to finish.';
+  return bluesServoIssue() || 'Ready: '+document.getElementById('chart-summary').textContent;
+}
+
+const midiEnable = document.getElementById('midi-enable');
+const phoneMode = document.getElementById('phone-mode');
+const controlSourceStatus = document.getElementById('control-source-status');
+function updateMotorButtons() {
+  slideMode.disabled = slideLimit.disabled = calSpeed.disabled = !!(held || stopping || actionPending ||
+    (lastState && (lastState.running || lastState.busy || lastState.blues_active || lastState.boot_calibration_ms)));
+  jogSpeed.disabled = !!held || stopping || !!(lastState && (lastState.running || lastState.busy));
+  showJogSpeed();
+  const enabled = enableMotor.checked && motorConnected && !stopping && !actionPending && !document.hidden && !(lastState && lastState.midi_enabled);
+  forward.disabled = !enabled || (held ? held.button !== forward : !motorReady);
+  reverse.disabled = !enabled || (held ? held.button !== reverse : !motorReady);
+  const idle = motorConnected && encoderReady && !held && !stopping && !actionPending &&
+    lastState && !lastState.midi_enabled && !lastState.running && !lastState.busy && lastState.cooldown_ms === 0;
+  const midiMode = !!(lastState && lastState.midi_enabled);
+  midiEnable.disabled = !enabled || !encoderReady || !lastState || !lastState.calibrated || lastState.faulted;
+  phoneMode.disabled = !motorConnected || (stopping && !actionPending) || (!midiMode && !actionPending);
+  phoneMode.setAttribute('aria-pressed', String(!midiMode));
+  midiEnable.setAttribute('aria-pressed', String(midiMode));
+  phoneMode.classList.toggle('secondary', midiMode);
+  midiEnable.classList.toggle('secondary', !midiMode);
+  controlSourceStatus.textContent = !motorConnected ? 'Connect to read the current mode.'
+    : actionPending ? 'Changing controls or completing a request...'
+    : midiMode ? 'MIDI mode — Daisy requests positions. Phone movement and backing track are paused.'
+    : 'Phone mode — jog, saved chords, calibration and blues playback.';
+  calibrate.disabled = !idle || !enableMotor.checked;
+  recover.disabled = !idle || !lastState.recoverable || document.hidden;
+  disableAuto.disabled = !motorConnected || actionPending || !(lastState && lastState.auto_calibration);
+  targetPosition.disabled = !(idle && lastState.calibrated && !lastState.faulted);
+  movePosition.disabled = targetPosition.disabled || !enableMotor.checked;
+  const notes = chordPositions(lastState);
+  const validNotes = Array.isArray(notes) && notes.length === 5 && notes.every(n => Number.isInteger(n) && n >= -1);
+  for (const control of noteControls) {
+    if (control.slot===5 && !Number.isInteger(lastState?.high_i)) {
+      control.go.disabled=control.save.disabled=true;
+      control.position.textContent='Requires firmware .58.';
+      continue;
+    }
+    const position = validNotes ? notes[control.slot - 1] : -1;
+    const inRange = lastState && lastState.calibrated && position >= 0 && position <= lastState.max_counts;
+    control.go.disabled = !enabled || !idle || !lastState.calibrated || lastState.faulted || !inRange || !validNotes;
+    const nearRange = lastState && lastState.position_counts >= -32 && lastState.position_counts <= lastState.max_counts + 32;
+    control.save.disabled = !idle || document.hidden || !lastState.calibrated || lastState.faulted || !validNotes || !nearRange;
+    if (validNotes) {
+      control.position.textContent = position < 0 ? 'Not saved yet.' : position + ' counts' +
+        (lastState.calibrated && !inRange ? ' — outside this calibration; save again.' : '');
+      control.save.textContent = position < 0 ? 'Save current as ' + chordNames[control.slot - 1] : 'Replace ' + chordNames[control.slot - 1] + ' with current';
+      if (nearRange && lastState.calibrated && (lastState.position_counts < 0 || lastState.position_counts > lastState.max_counts))
+        control.save.textContent += ' (save endpoint ' + (lastState.position_counts < 0 ? 0 : lastState.max_counts) + ')';
+    }
+  }
+  playBlues.disabled = !enabled || !idle || !lastState.calibrated || lastState.faulted || !validNotes ||
+    !Array.from(currentOrder(lastState)).every(n => notes[n-1]>=0 && notes[n-1]<=lastState.max_counts) || readBluesTempo() === null;
+  bluesBpm.disabled = !!playback || !!(lastState && lastState.blues_active) || actionPending;
+  renderBars(lastState,bluesBpm.disabled || stopping);
+  const patternSelected = excitationMode.value === 'pattern';
+  const servoSelected = excitationMode.value === 'servo' || patternSelected;
+  bluesAlternate.disabled = bluesBpm.disabled || stopping || !window.bluesPattern;
+  const alternating = patternSelected && document.getElementById('music-pattern').value === '1';
+  playBlues.textContent = alternating ? 'Play blues loop · alternate 1–3–5 / 2–4–6'
+    : patternSelected ? 'Play blues loop · saved arcs'
+    : servoSelected ? 'Play blues loop · one servo only' : 'Play blues loop · no servos';
+  document.getElementById('blues-confirm').hidden = !servoSelected;
+  document.getElementById('blues-confirm-label').textContent = patternSelected
+    ? 'I tested the selected arcs and the arms are clear.' : 'I tested both endpoints and the arm is clear.';
+  document.getElementById('blues-pattern').hidden = !patternSelected;
+  document.getElementById('blues-pattern').disabled = actionPending || stopping;
+  const servoBlock = !motorConnected || !lastState ? 'Waiting for the ESP32 connection.'
+    : !lastState.servo_available || lastState.servo_error ? 'Servo unavailable. Check PCA9685 power and wiring, then restart the ESP32.'
+    : lastState.servo_test_active ? 'Servo test running: A then B; output stops after one second.'
+    : lastState.servo_test_armed || actionPending || stopping ? 'Completing the current request...'
+    : document.hidden ? 'Keep this page visible to test the servo.'
+    : !servoSettingsValid() ? 'Choose two different whole-number endpoints between 500 and 2500 µs.'
+    : !enableServoTest.checked ? 'Check “Servo is clear — enable servo test” above.' : '';
+  servoTest.disabled = !!servoBlock;
+  servoTestStatus.textContent = servoBlock ? servoBlock + (servoTestMessage ? ' ' + servoTestMessage : '')
+    : servoTestMessage || 'Ready for one A → B sweep. Slide motor and encoder are not required.';
+  servoTest.title = servoBlock || 'Run one servo sweep';
+  for (const control of [excitationMode, servoA, servoB, servoConfirmed]) control.disabled = bluesBpm.disabled;
+  if (bluesServoIssue()) playBlues.disabled = true;
+  document.getElementById('excitation-status').textContent = excitationMode.value === 'ebow'
+    ? 'E-bow is manually powered. This page and Stop do not switch it.'
+    : !servoSelected ? 'String excitation is off.'
+    : patternSelected ? (window.bluesPattern?.summary() || 'Reading saved arcs…')
+    : !lastState || !lastState.servo_available ? 'Servo unavailable. Check PCA9685 power and wiring, then restart the ESP32.'
+    : !servoSettingsValid() ? 'Choose two different whole-number endpoints between 500 and 2500 µs.'
+    : lastState.servo_enabled ? 'Servo active · ' + lastState.servo_strokes + ' bar strokes requested.'
+    : 'One servo only · '+servoA.value+' → '+servoB.value+' µs once per bar. Use Servo pattern for saved arcs.';
+  recoveryPanel.hidden = !(motorConnected && lastState && lastState.faulted);
+  const retained = lastState && lastState.calibrated;
+  recover.textContent = retained ? 'Clear positioning error — keep stopped' : 'Clear fault — keep stopped';
+  recoveryHint.textContent = retained
+    ? 'Calibration and saved chords are kept. Clear the positioning error, enable controls, then retry a chord or restart the blues.'
+    : 'Clearing restores manual controls. Enable controls and recalibrate before using saved chords. Your saved chords are kept.';
+  chordReadiness.textContent = !motorConnected ? 'Connect to SlideGuitar-Setup to use chords.'
+    : lastState.faulted ? (lastState.recoverable ? (retained ? 'Clear the positioning error, then enable controls. Calibration and saved chords are kept.' : 'Clear the motion fault, then enable controls and calibrate. Saved chords are kept.') : 'A drive or encoder fault needs attention before movement.')
+    : !encoderReady ? 'Encoder readings are unavailable.'
+    : lastState.boot_calibration_ms > 0 ? 'Waiting for startup calibration. Stop cancels it.'
+    : lastState.midi_enabled ? 'Daisy controls position. Stop disables MIDI movement and returns control to the phone.'
+    : lastState.busy || lastState.running ? 'Movement in progress. Stop is always available below.'
+    : !lastState.calibrated ? 'Enable controls, then tap Calibrate travel below. Saved chords are kept.'
+    : !enableMotor.checked ? 'Enable controls above to use your saved chords.'
+    : !validNotes ? 'Reload the page to read all four chords.'
+    : !notes.slice(0,4).every(n => n >= 0 && n <= lastState.max_counts) ? 'Use Tune and save chord positions below to set unavailable chords.'
+    : actionPending || stopping || lastState.cooldown_ms > 0 ? 'Please wait for the current action.'
+    : 'Tap a saved chord to move there.';
+  bluesMessage.textContent = bluesStatus(lastState);
+}
+
+function post(path, headers = {}, timeout = 800) {
+  if(path==='/motor/arm')timeout=Math.max(timeout,3500); // Automatic ownership can start a 500 ms cooldown.
+  return requestText(path, {method: 'POST', headers: {'X-Setup-Request': '1', ...headers}}, timeout);
+}
+
+async function endHold(text, disarm = false) {
+  ++actionEpoch; // Cancel any start request whose preparation is still in flight.
+  const session = held;
+  backing.stop(); refreshBacking();
+  held = null;
+  if (playback) { clearTimeout(playback.timer); playback = null; }
+  if (disarm) { enableMotor.checked = false; enableServoTest.checked = false; }
+  if (session) {
+    clearTimeout(session.timer);
+    session.button.classList.remove('holding');
+    if (session.pointerId !== null && session.button.hasPointerCapture(session.pointerId)) {
+      session.button.releasePointerCapture(session.pointerId);
+    }
+  }
+  motorReady = false;
+  motorMessage.textContent = text;
+  if (stopping) { updateMotorButtons(); return; }
+  stopping = true;
+  updateMotorButtons();
+  try {
+    await post('/motor/stop');
+  } catch (error) {
+    enableMotor.checked = false;
+    motorMessage.textContent = 'Stop reply not received. Check the connection; if movement continues, switch off motor power.';
+  } finally {
+    stopping = false;
+    updateMotorButtons();
+  }
+}
+
+async function renewHold(session) {
+  if (held !== session) return;
+  if (document.hidden || !enableMotor.checked || performance.now() - session.started >= 8000) {
+    await endHold('Hold ended. Release and press again when ready.');
+    return;
+  }
+  try {
+    await post('/motor/hold', {'X-Motor-Ticket': session.ticket, 'X-Motor-Direction': String(session.direction), 'X-Jog-Percent': session.percent}, 250);
+    if (held !== session) return;
+    motorMessage.textContent = 'Moving at ' + session.percent + '% drive. Release to stop.';
+    // Only one renewal can be in flight. Delayed requests cannot queue up movement.
+    session.timer = setTimeout(() => renewHold(session), 80);
+  } catch (error) {
+    if (held === session) await endHold('Hold ended. Check the connection, then release and press again.', true);
+  }
+}
+
+async function beginHold(button, direction, pointerId = null, key = null) {
+  if (held || stopping || actionPending || button.disabled || !enableMotor.checked || document.hidden) return;
+  const session = {button, direction, percent: jogSpeed.value, pointerId, key, ticket: null, timer: null, started: performance.now()};
+  held = session;
+  motorReady = false;
+  button.classList.add('holding');
+  if (pointerId !== null) {
+    try { button.setPointerCapture(pointerId); } catch (error) { await endHold('Touch cancelled.'); return; }
+  }
+  motorMessage.textContent = 'Starting hold...';
+  updateMotorButtons();
+  try {
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (held !== session) return; // Releasing during setup must never start the motor later.
+    if (!/^[0-9a-f]{8}$/.test(arm.ticket)) throw new Error('Invalid press ticket');
+    session.ticket = arm.ticket;
+    await renewHold(session);
+  } catch (error) {
+    if (held === session) await endHold('Could not start. Release and try again when ready.', true);
+  }
+}
+
+async function refreshMotorState() {
+  if (document.hidden || statusPending || actionPending) return;
+  statusPending = true;
+  const stateEpoch = actionEpoch;
+  try {
+    const sent = performance.now();
+    const state = JSON.parse(await requestText('/motor/state', {}, 1200));
+    if (stateEpoch !== actionEpoch) return; // Ignore a response from before the latest action.
+    if (typeof state.running !== 'boolean' || typeof state.faulted !== 'boolean' || typeof state.cooldown_ms !== 'number') throw new Error('Invalid state');
+    motorConnected = true;
+    lastState = state;
+    backing.observe(state, sent, performance.now());
+    bluesMessage.textContent = bluesStatus(state);
+    if (playback && !state.blues_active) { notePlaybackStop(state.error || state.blues_message || 'Controller stopped playback.'); clearTimeout(playback.timer); playback = null; backing.stop(); }
+    refreshBacking();
+    motorReady = !state.midi_enabled && !state.running && !state.faulted && !state.busy && state.cooldown_ms === 0;
+    motorState.dataset.state = state.faulted ? 'error' : 'success';
+    const modeText = {
+      finding_zero: 'Calibrating: measuring travel back to zero.', backing_off: 'Calibrating: backing away to check encoder movement.',
+      reversing_to_zero: 'First end found. Preparing to measure travel back to zero.', reversing_to_max: 'Calibrating: retrying the first end.',
+      finding_max: 'Calibrating: finding the maximum position.', moving_to_target: 'Moving to the requested position.',
+      settling: 'Waiting for the rail to settle.', adjusting_position: 'Adjusting position automatically…'
+    };
+    const positionWarning=state.position_warning?'Position correction finished with '+Math.abs(state.target-state.position_counts)+' counts remaining. Calibration is kept; musical timing continues.':'';
+    motorState.textContent = state.faulted ? (state.error || 'Drive fault — stop and check the board.')
+      : state.boot_calibration_ms > 0 ? 'Startup calibration in ' + Math.ceil(state.boot_calibration_ms / 1000) + ' seconds. Stop cancels it.'
+      : state.centering ? 'Calibration: returning to the middle (' + state.target + ' counts).'
+      : state.position_warning ? positionWarning
+      : state.busy ? (modeText[state.mode] || 'Movement in progress.')
+      : state.running ? 'Drive active — release the held button to stop.'
+      : state.midi_enabled ? 'Daisy controls position. Stop disables MIDI movement.'
+      : state.cooldown_ms > 0 ? 'Drive off — brief pause before the next command.' : 'Drive off — ready.';
+    rangeState.textContent = state.calibrated ? 'Calibrated range: 0 to ' + state.max_counts + ' counts.' : 'Travel has not been calibrated.';
+    if (!calibrationLoaded && state.calibration_percent >= 10 && state.calibration_percent <= 80) {
+      calSpeed.value = String(state.calibration_percent);
+      calibrationLoaded = true;
+      showDrive();
+    }
+    autoState.textContent = state.auto_calibration ? 'Startup calibration enabled: power-on will move the carriage after a 5-second delay.'
+      : 'Startup calibration disabled. The carriage stays still at power-on.';
+    if (state.calibrated) {
+      targetPosition.max = String(state.max_counts);
+      targetPosition.placeholder = '0 to ' + state.max_counts;
+      positionMessage.textContent = state.position_warning ? positionWarning : state.busy ? 'Target: ' + state.target + ' counts.'
+        : 'Current: ' + state.position_counts + ' · target: ' + state.target + ' counts.';
+    } else {
+      targetPosition.placeholder = 'Calibrate travel first';
+      positionMessage.textContent = 'Calibrate first to set the available range.';
+    }
+    if (state.faulted) {
+      calibrationMessage.textContent = state.recoverable ? (state.calibrated ? 'Calibration is still valid. Clear the positioning error, then enable controls to retry.' : 'Clear the fault, enable controls, then calibrate again. Your saved chords are kept.') : 'Drive or encoder fault. Check the board before recalibrating.';
+      faultDetail.textContent = state.fault_position_valid === true && Number.isInteger(state.fault_position) && Number.isInteger(state.target)
+        ? 'Stopped at ' + state.fault_position + ' counts; target ' + state.target + '; difference ' + Math.abs(state.target - state.fault_position) + ' counts. ' + (state.error || '')
+        : (state.error || 'Drive or encoder fault.') + ' Calibration has not been retained.';
+    }
+    else if (state.centering) calibrationMessage.textContent = 'Both ends found. Returning to the middle: ' + state.target + ' counts. Stop cancels it.';
+    else if (state.busy && !state.calibrated) calibrationMessage.textContent = modeText[state.mode] || motorState.textContent;
+    else if (state.calibrated) calibrationMessage.textContent = 'Travel calibrated: 0 to ' + state.max_counts + ' counts. Calibration finishes at zero. Saved chords are kept.';
+    else calibrationMessage.textContent = 'Calibration needed. Enable controls, then tap Calibrate travel. This moves to both limits and stops at zero.';
+    if(calibrationError&&!state.busy&&!state.faulted)calibrationMessage.textContent=calibrationError;
+    encoderReady = state.encoder_ok === true && Number.isInteger(state.position_counts);
+    positionCounts.textContent = encoderReady ? String(state.position_counts) : '—';
+    encoderState.textContent = encoderReady ? 'A: ' + state.encoder_a + ' · B: ' + state.encoder_b + ' · counter active'
+      : 'Encoder counter unavailable.';
+    if (state.faulted && (held || playback)) await endHold('Drive fault. Controls disabled.', true);
+  } catch (error) {
+    if (stateEpoch !== actionEpoch) return;
+    backing.stop(); refreshBacking();
+    enableServoTest.checked = false;
+    motorConnected = false;
+    motorReady = false;
+    encoderReady = false;
+    enableMotor.checked = false;
+    motorState.dataset.state = 'error';
+    motorState.textContent = 'Connection lost. Rejoin SlideGuitar-Setup to continue.';
+    notePlaybackStop('The rail status request failed.');
+    if (held || playback || (lastState && (lastState.servo_test_active || lastState.servo_test_armed))) await endHold('Connection lost. Controls disabled.', true);
+  } finally {
+    statusPending = false;
+    updateMotorButtons();
+  }
+}
+
+for (const [button, direction] of [[forward, 1], [reverse, -1]]) {
+  button.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    beginHold(button, direction, event.pointerId);
+  });
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  button.addEventListener('lostpointercapture', event => {
+    if (held && held.pointerId === event.pointerId) endHold('Touch released. Drive off.');
+  });
+  button.addEventListener('keydown', event => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) beginHold(button, direction, null, event.code);
+  });
+  // A click by itself must not latch the motor on.
+  button.addEventListener('click', event => event.preventDefault());
+  button.addEventListener('blur', () => { if (held && held.button === button) endHold('Control released. Drive off.'); });
+}
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, event => {
+    if (held && held.pointerId === event.pointerId) endHold('Released. Drive off.');
+  }, true);
+}
+document.addEventListener('pointermove', event => {
+  if (!held || held.pointerId !== event.pointerId) return;
+  const rect = held.button.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+    endHold('Finger moved off the button. Drive off.');
+  }
+}, true);
+document.addEventListener('keyup', event => {
+  if (held && held.key === event.code) endHold('Released. Drive off.');
+}, true);
+stop.onclick = () => endHold('Stopped. Controls disabled.', true);
+phoneMode.onclick = async () => {
+  await endHold('Phone mode. Enable controls when ready.', true);
+  await refreshMotorState();
+};
+midiEnable.onclick = async () => {
+  if (midiEnable.disabled || actionPending || document.hidden || !enableMotor.checked) return;
+  actionPending = true; motorReady = false;
+  const stopRequest = endHold('Switching to MIDI — stopping the current action.');
+  const epoch = actionEpoch;
+  const cancelled = () => epoch !== actionEpoch || document.hidden || !enableMotor.checked;
+  updateMotorButtons();
+  try {
+    await stopRequest;
+    if (cancelled()) return;
+    // The firmware enforces a brief pause after Stop. Do not queue an enable behind motion.
+    for (let attempt = 0; attempt < 10; ++attempt) {
+      const state = JSON.parse(await requestText('/motor/state'));
+      if (cancelled()) return;
+      if (!state.running && !state.busy && state.cooldown_ms === 0) break;
+      if (attempt === 9) throw new Error('Drive did not become ready.');
+      await new Promise(resolve => setTimeout(resolve, 100));
+      if (cancelled()) return;
+    }
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (cancelled()) return;
+    await post('/midi/enable', {'X-Motor-Ticket': arm.ticket});
+    if (cancelled()) { await post('/motor/stop'); return; }
+    motorMessage.textContent = 'MIDI mode ready. Send each new position once from Daisy.';
+  } catch (error) {
+    await endHold('MIDI could not be enabled: ' + error.message, true);
+  } finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+enableMotor.onchange = () => {
+  updateMotorButtons();
+  if (!enableMotor.checked) endHold('Controls disabled.', true);
+};
+calibrate.onclick = async () => {
+  if (calibrate.disabled || held) return;
+  calibrationError = '';
+  const percent = calSpeed.value;
+  actionPending = true;
+  motorReady = false;
+  updateMotorButtons();
+  calibrationMessage.textContent = 'Starting full-travel calibration...';
+  try {
+    const epoch = ++actionEpoch;
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) return;
+    await post('/calibration/start', {'X-Motor-Ticket': arm.ticket, 'X-Calibration-Percent': percent}, 2000);
+    calibrationMessage.textContent = 'Calibration started. Stop cancels it.';
+  } catch (error) { calibrationError = 'Could not start calibration: ' + error.message; calibrationMessage.textContent = calibrationError; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+disableAuto.onclick = async () => {
+  if (disableAuto.disabled) return;
+  await endHold('Stopping and disabling startup calibration.', true);
+  actionPending = true;
+  updateMotorButtons();
+  try { await post('/calibration/disable', {}, 2000); }
+  catch (error) { calibrationMessage.textContent = 'Could not save the startup setting. Check the connection.'; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+document.getElementById('position-form').onsubmit = async event => {
+  event.preventDefault();
+  if (movePosition.disabled || held || !lastState || !lastState.calibrated) return;
+  const value = targetPosition.value.trim();
+  if (!/^\d+$/.test(value) || Number(value) > lastState.max_counts) {
+    positionMessage.textContent = 'Enter a whole number from 0 to ' + lastState.max_counts + '.'; return;
+  }
+  actionPending = true;
+  motorReady = false;
+  updateMotorButtons();
+  try {
+    const epoch = ++actionEpoch;
+    const arm = JSON.parse(await post('/motor/arm'));
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) return;
+    await post('/position', {'X-Target-Position': value, 'X-Motor-Ticket': arm.ticket});
+    positionMessage.textContent = 'Moving to ' + value + ' counts.';
+  } catch (error) { positionMessage.textContent = 'Move was not accepted: ' + error.message; }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+for (const control of noteControls) {
+  control.save.onclick = async () => {
+    if (control.save.disabled || held || actionPending || document.hidden) return;
+    actionPending = true;
+    ++actionEpoch;
+    updateMotorButtons();
+    notesMessage.textContent = 'Saving chord ' + chordNames[control.slot - 1] + '...';
+    try {
+      const saved = JSON.parse(await post('/notes/save', {'X-Note-Slot': String(control.slot)}, 2000));
+      notesMessage.textContent = 'Chord ' + chordNames[control.slot - 1] + ' saved at ' + saved.position + ' counts. It will stay saved after power-off.';
+    } catch (error) {
+      notesMessage.textContent = 'Could not save chord ' + chordNames[control.slot - 1] + ': ' + error.message;
+    } finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+  };
+  control.go.onclick = async () => {
+    if (control.go.disabled || held || actionPending || document.hidden || !enableMotor.checked) return;
+    actionPending = true;
+    motorReady = false;
+    updateMotorButtons();
+    notesMessage.textContent = 'Preparing to move to chord ' + chordNames[control.slot - 1] + '...';
+    const epoch = ++actionEpoch;
+    try {
+      const arm = JSON.parse(await post('/motor/arm', window.slideHeaders(control.slot)));
+      if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) {
+        notesMessage.textContent = 'Move cancelled.';
+        return;
+      }
+      await post('/notes/move', {'X-Note-Slot': String(control.slot), 'X-Motor-Ticket': arm.ticket});
+      notesMessage.textContent = epoch === actionEpoch ? 'Moving to chord ' + chordNames[control.slot - 1] + '. Stop cancels it.' : 'Stop requested.';
+    } catch (error) {
+      notesMessage.textContent = 'Move was not accepted: ' + error.message;
+    } finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+  };
+}
+
+recover.onclick = async () => {
+  if (recover.disabled || actionPending) return;
+  actionPending = true; ++actionEpoch; enableMotor.checked = false;
+  updateMotorButtons();
+  try {
+    await post('/motor/recover');
+    motorMessage.textContent = lastState && lastState.calibrated
+      ? 'Positioning error cleared. Calibration and saved chords kept. Enable controls to retry or restart the blues.'
+      : 'Fault cleared. Drive stays off. Enable controls and recalibrate before using saved chords.';
+  } catch (error) { motorMessage.textContent = error.message; }
+  finally { actionPending = false; await refreshMotorState(); }
+};
+async function renewBlues(session) {
+  if (playback !== session) return;
+  if (document.hidden || !enableMotor.checked) { await endHold('Playback stopped.', true); return; }
+  try {
+    const sent = performance.now();
+    await post('/blues/keepalive', {'X-Motor-Ticket': session.ticket}, 850);
+    if (playback === session) session.timer = setTimeout(() => renewBlues(session), Math.max(50,350-(performance.now()-sent)));
+  } catch (error) {
+    if (playback === session) {
+      notePlaybackStop(error.name==='AbortError' ? 'Playback keepalive timed out.' : 'Playback keepalive failed. '+error.message);
+      await endHold('Playback stopped. Check the controller connection.', true);
+    }
+  }
+}
+servoTest.onclick = async () => {
+  if (servoTest.disabled || actionPending || document.hidden || !enableServoTest.checked) return;
+  actionPending = true; motorReady = false; servoTestMessage = '';
+  const epoch = ++actionEpoch;
+  // Cancel local renewals too; the servo arming endpoint stops the slide server-side.
+  backing.stop(); refreshBacking();
+  if (held) { clearTimeout(held.timer); held.button.classList.remove('holding'); held = null; }
+  if (playback) { clearTimeout(playback.timer); playback = null; }
+  enableMotor.checked = false;
+  updateMotorButtons();
+  try {
+    const arm = JSON.parse(await post('/servo/arm'));
+    if (epoch !== actionEpoch || document.hidden || !enableServoTest.checked) {
+      await post('/motor/stop'); return;
+    }
+    await post('/servo/test', {'X-Servo-Ticket': arm.ticket, 'X-Servo-A': servoA.value, 'X-Servo-B': servoB.value});
+    if (epoch !== actionEpoch || document.hidden || !enableServoTest.checked) await post('/motor/stop');
+    else servoTestMessage = 'Test request accepted. One A → B sweep; output turns off after one second.';
+  } catch (error) {
+    servoTestMessage = 'Could not test servo: ' + error.message;
+    await endHold(servoTestMessage, true);
+  }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+
+playBlues.onclick = async () => {
+  if (playBlues.disabled || held || actionPending || document.hidden || !enableMotor.checked) return;
+  const tempo = bluesBpm.value.trim();
+  if (!/^\d+$/.test(tempo) || Number(tempo) < 40 || Number(tempo) > 120) {
+    tempoMessage.textContent = 'Enter a whole number from 40 to 120 BPM.'; updateMotorButtons(); return;
+  }
+  if (bluesServoIssue()) { updateMotorButtons(); return; }
+  const pattern = excitationMode.value === 'pattern' ? window.bluesPattern.snapshot() : null;
+  const order = currentOrder(lastState);
+  const excitationHeaders = pattern
+    ? {'X-Excitation-Mode':'pattern','X-Blues-Pattern':pattern.wire,'X-Servo-Confirmed':'1'}
+    : {'X-Excitation-Mode': excitationMode.value, 'X-Servo-A': servoA.value, 'X-Servo-B': servoB.value,
+       'X-Servo-Confirmed': servoConfirmed.checked ? '1' : '0'};
+  backing.enable(backingMode.value); // Unlock audio within the Play gesture, before network waits.
+  actionPending = true; motorReady = false;
+  const epoch = ++actionEpoch;
+  updateMotorButtons();
+  try {
+    const arm = JSON.parse(await post('/motor/arm', window.slideHeaders(0)));
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) return;
+    await post('/blues/start', {'X-Motor-Ticket': arm.ticket, 'X-Blues-BPM': tempo, 'X-Blues-Chords': order, ...excitationHeaders}, 2000);
+    if (epoch !== actionEpoch || document.hidden || !enableMotor.checked) {
+      await post('/motor/stop'); return;
+    }
+    stopNote.hidden=true;
+    const session = {ticket: arm.ticket, timer: null, pattern: !!pattern};
+    playback = session; await renewBlues(session);
+  } catch (error) { await endHold('Could not start playback: ' + error.message, true); }
+  finally { actionPending = false; await refreshMotorState(); updateMotorButtons(); }
+};
+
+window.stopInstrumentForStrum = (text = 'Strum tuning selected. Slide outputs off.') => endHold(text, true);
+function leavePage(event) {
+  notePlaybackStop(document.hidden ? 'Controller page became hidden.' : event?.type==='blur' ? 'Browser reported that the controller lost focus.' : 'Controller page closed.');
+  // MIDI performance belongs to Daisy, not the phone page's lifetime.
+  if (lastState && lastState.midi_enabled && !actionPending) { backing.stop(); return; }
+  endHold('Page inactive. Controls disabled.', true);
+  enableMotor.checked = false;
+  updateMotorButtons();
+  fetch('/motor/stop', {method: 'POST', headers: {'X-Setup-Request': '1'}, keepalive: true}).catch(() => {});
+}
+window.addEventListener('blur', leavePage);
+window.addEventListener('pagehide', leavePage);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leavePage();
+  else refreshMotorState();
+});
+refreshMotorState();
+setInterval(refreshMotorState, 250);
+
+</script>
+<script src="/strum.js" defer></script>
+<script src="/music.js" defer></script>
+<script src="/calibration.js" defer></script>
+</body>
+</html>
